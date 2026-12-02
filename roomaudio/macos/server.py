@@ -54,6 +54,46 @@ if not os.path.ismount("/Volumes/WD"):
 ROOT.mkdir(parents=True, exist_ok=True)
 ALICE = alice_source.AliceSource(CONFIG, ROOT)
 
+
+def deep_recovery(token, requested_at, minimum_wait=0):
+    """Escalate a recent recovery once if the source is still unavailable."""
+    time.sleep(max(minimum_wait, requested_at + 60 - time.time()))
+    capture = recording_settings.status()
+    if capture["recovery_id"] != token or capture["mode"] == "off":
+        return
+    if (capture["recovery_ack"] == token and capture["active_mode"] == capture["mode"]
+            and live_relay.hub.source_ready()):
+        return
+    if not recording_settings.claim_deep_recovery(token):
+        return
+    target = CONFIG.get("mate_wake", {})
+    try:
+        mac = target["mac"]
+        address = target["address"]
+        broadcast = target["broadcast"]
+        if not re.fullmatch(r"(?:[0-9a-fA-F]{2}:){5}[0-9a-fA-F]{2}", mac):
+            raise ValueError("Invalid Wake-on-LAN address")
+        socket.inet_pton(socket.AF_INET, address)
+        socket.inet_pton(socket.AF_INET, broadcast)
+        reachable = subprocess.run(["/sbin/ping", "-c", "1", "-W", "1000", address],
+                                   stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                                   timeout=3).returncode == 0
+        if reachable:
+            result = "reachable"
+        else:
+            packet = b"\xff" * 6 + bytes.fromhex(mac.replace(":", "")) * 16
+            with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as wake:
+                wake.setsockopt(socket.SOL_SOCKET, socket.SO_BROADCAST, 1)
+                wake.sendto(packet, (broadcast, 9))
+            result = "wake_sent"
+    except (KeyError, TypeError, ValueError, OSError, subprocess.SubprocessError):
+        result = "error"
+    recording_settings.finish_deep_recovery(token, result)
+
+
+def start_deep_recovery(token, requested_at, minimum_wait=0):
+    threading.Thread(target=deep_recovery, args=(token, requested_at, minimum_wait), daemon=True).start()
+
 def segment_files(day):
     folder = ROOT / day
     if not DAY_RE.fullmatch(day) or not folder.is_dir():
@@ -336,6 +376,7 @@ class Handler(BaseHTTPRequestHandler):
                     token,created=recording_settings.request_recovery()
                     if created:
                         live_relay.hub.reset()
+                        start_deep_recovery(token, recording_settings.status()["recovery_requested_at"])
                     return self.json_reply({"recovery_id":token,"capture":recording_settings.status()})
                 if path == "/api/recording-schedule":
                     recording_settings.set_schedule(payload)
@@ -716,6 +757,10 @@ class Handler(BaseHTTPRequestHandler):
 
 if __name__ == "__main__":
     threading.Thread(target=maintenance, daemon=True).start()
+    capture = recording_settings.status()
+    requested_at = capture.get("recovery_requested_at") or 0
+    if capture.get("recovery_id") and 0 <= time.time() - requested_at < 3600:
+        start_deep_recovery(capture["recovery_id"], requested_at, minimum_wait=10)
     server = ThreadingHTTPServer(("0.0.0.0", PORT), Handler)
     server.daemon_threads = True
     print(f"RoomAudio listening on port {PORT}; archive {ROOT}", flush=True)

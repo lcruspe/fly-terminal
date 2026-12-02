@@ -39,3 +39,14 @@ Mac configuration sets `alice_source.host`, `alice_source.identity_file`, and
 `alice_source.known_hosts`; use a dedicated SSH key and verified host key.
 The receiver directory on the station and the SSH credentials on the Mac must
 not be world-readable. Never commit these files or captured audio.
+# Deeper recovery for Mate
+
+After a recovery request, the Mac checks for acknowledgement and fresh audio
+after 60 seconds. When capture is enabled and recovery has not succeeded, it
+checks Mate's configured address. If Mate does not respond, it sends one
+Wake-on-LAN packet per request. The request and attempt state survive a server
+restart. The status reports whether Mate responded, a wake packet was sent, or
+the check failed. Wake-on-LAN depends on the laptop and network supporting it.
+
+Set `mate_wake` in the private deployed `config.json` with `mac`, `address`,
+and the local IPv4 `broadcast`. Update these values if Mate changes networks.

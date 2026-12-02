@@ -542,7 +542,12 @@ function recoveryProgress(capture,streamOnline){
  if(!pendingRecoveryId||id!==pendingRecoveryId)return;
  const msg=$('recoveryMsg');
  if(!capture.client_connected){
-  msg.textContent='Команда восстановления сохранена на сервере, но Mate не подключён. Она будет доступна клиенту после восстановления связи; включите ноутбук и проверьте сеть.';
+  const deep=capture.deep_recovery_status;
+  if(deep==='wake_sent')msg.textContent='Mate не подключён. Отправлена команда пробуждения; ожидаем подключения и свежего потока.';
+  else if(deep==='reachable')msg.textContent='Mate отвечает в сети. Ожидаем подключения RoomAudio и свежего потока.';
+  else if(deep==='error')msg.textContent='Mate не подключён. Не удалось проверить или отправить команду пробуждения.';
+  else if(deep==='attempting')msg.textContent='Проверяем сеть и пробуем восстановить связь с Mate.';
+  else msg.textContent='Команда восстановления сохранена на сервере, но Mate не подключён. Она будет доступна клиенту после восстановления связи; включите ноутбук и проверьте сеть.';
  }else if(capture.recovery_ack!==id){
   msg.textContent='Mate подключился. Ожидаем подтверждения перезапуска захвата.';
  }else if(capture.active_mode!==capture.mode){
@@ -554,7 +559,7 @@ function recoveryProgress(capture,streamOnline){
   msg.textContent='Mate подтвердил перезапуск, сервер получает свежий поток. Нажмите «Слушать», чтобы проверить воспроизведение.';
   pendingRecoveryId=null;
  }else{
-  msg.textContent='Mate подтвердил перезапуск. Ожидаем поступления свежего аудио; эфир пока не восстановлен.';
+  msg.textContent=capture.deep_recovery_status==='reachable'?'Mate отвечает в сети, но поток пока не поступает. Ожидаем свежего аудио.':'Mate подтвердил перезапуск. Ожидаем поступления свежего аудио; эфир пока не восстановлен.';
  }
 }
 async function recoverLivePipeline(){

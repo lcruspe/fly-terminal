@@ -177,6 +177,27 @@ def request_recovery():
         return token, True
 
 
+def claim_deep_recovery(token):
+    """Claim one wake attempt while the current schedule permits capture."""
+    with LOCK:
+        data = _read()
+        mode, _ = _schedule_state(data)
+        if (data.get("recovery_id") != token or mode == "off" or
+                data.get("deep_recovery_id") == token):
+            return False
+        data.update(deep_recovery_id=token, deep_recovery_status="attempting")
+        _write(data)
+        return True
+
+
+def finish_deep_recovery(token, result):
+    with LOCK:
+        data = _read()
+        if data.get("deep_recovery_id") == token:
+            data["deep_recovery_status"] = result
+            _write(data)
+
+
 def heartbeat(active, speech=False, recovery_ack=None):
     if active not in VALID | {"starting", "error"}:
         active = "error"
@@ -205,4 +226,5 @@ def status():
                 "client_last_seen": seen,
                 "recovery_id": saved.get("recovery_id"),
                 "recovery_requested_at": saved.get("recovery_requested_at"),
+                "deep_recovery_status": saved.get("deep_recovery_status") if saved.get("deep_recovery_id") == saved.get("recovery_id") else None,
                 "recovery_ack": STATE["recovery_ack"] if connected else None}

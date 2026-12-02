@@ -16,6 +16,20 @@ from client_transport import ClientTransport
 
 
 class RecoveryTests(unittest.TestCase):
+    def test_deep_recovery_claim_is_once_and_respects_mode(self):
+        with tempfile.TemporaryDirectory() as folder, patch.object(
+            recording_settings, "PATH", Path(folder) / "settings.json"
+        ):
+            recording_settings.set_mode("off")
+            token, _ = recording_settings.request_recovery()
+            self.assertFalse(recording_settings.claim_deep_recovery(token))
+            recording_settings.set_mode("voice")
+            self.assertFalse(recording_settings.claim_deep_recovery("older"))
+            self.assertTrue(recording_settings.claim_deep_recovery(token))
+            self.assertFalse(recording_settings.claim_deep_recovery(token))
+            recording_settings.finish_deep_recovery(token, "wake_sent")
+            self.assertEqual(recording_settings.status()["deep_recovery_status"], "wake_sent")
+
     def manager_module(self):
         config = json.dumps({"server": "http://primary", "ingest_key": "test"})
         with patch.object(Path, "read_text", return_value=config), patch("logging.basicConfig"):
