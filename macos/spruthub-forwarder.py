@@ -4,6 +4,8 @@ import selectors
 import socket
 import socketserver
 import sys
+import threading
+import importlib.util
 
 LISTEN_HOST = os.environ.get("FLY_SPRUTHUB_FORWARD_HOST", "127.0.0.1")
 LISTEN_PORT = int(os.environ.get("FLY_SPRUTHUB_FORWARD_PORT", "7693"))
@@ -66,6 +68,12 @@ class ForwardServer(socketserver.ThreadingMixIn, socketserver.TCPServer):
 
 
 if __name__ == "__main__":
+    asset_spec = importlib.util.spec_from_file_location(
+        "spruthub_assets", os.path.join(os.path.dirname(__file__), "spruthub-assets.py")
+    )
+    assets = importlib.util.module_from_spec(asset_spec)
+    asset_spec.loader.exec_module(assets)
+    threading.Thread(target=assets.serve_assets, daemon=True).start()
     print(
         f"Sprut.Hub forwarder: {LISTEN_HOST}:{LISTEN_PORT} -> "
         f"{TARGET_HOST}:{TARGET_PORT}",

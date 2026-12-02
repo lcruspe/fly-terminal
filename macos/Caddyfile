@@ -303,6 +303,11 @@
 			copy_headers X-Fly-Auth-User
 			header_up X-Fly-Auth-Secret {$FLY_AUTH_SECRET}
 		}
+		@sprutApp path_regexp ^/js/app\.[a-fA-F0-9]+\.js$
+		reverse_proxy @sprutApp 127.0.0.1:{$FLY_SPRUTHUB_ASSET_PORT:7694} {
+			header_up -Authorization
+			header_up -Cookie
+		}
 		reverse_proxy 127.0.0.1:{$FLY_SPRUTHUB_FORWARD_PORT:7693} {
 			header_up -Authorization
 			header_up Host {$FLY_SPRUTHUB_TARGET_HOST:192.168.1.100}
