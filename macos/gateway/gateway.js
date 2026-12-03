@@ -87,6 +87,9 @@
   const modes = ["tiles", "table"];
   const read = (key, fallback) => { try { return JSON.parse(localStorage.getItem(key)) ?? fallback; } catch { return fallback; } };
   const write = (key, value) => { try { localStorage.setItem(key, JSON.stringify(value)); } catch {} };
+  const catalogCards = [...dashboard.querySelectorAll(".services .service")];
+  const tileNames = new Map(catalogCards.map(card => [card.dataset.service, card.querySelector(".service-main strong").textContent]));
+  let hiddenTiles = new Set(), preferencesLoaded = false;
   let tableContainer, tableMoves = [];
   function renderTable(active) {
     const services = dashboard.querySelector(".services");
@@ -112,6 +115,7 @@
       services.querySelectorAll(".service").forEach(card => {
         const row = body.insertRow();
         row.dataset.service = card.dataset.service;
+        row.hidden = hiddenTiles.has(card.dataset.service);
         const name = document.createElement("th");
         name.scope = "row";
         row.append(name);
@@ -132,7 +136,7 @@
     }
     if (tableContainer) {
       tableMoves.forEach(({node, marker, cell}) => active ? cell.append(node) : marker.after(node));
-      tableContainer.hidden = !active;
+      tableContainer.hidden = !active || (preferencesLoaded && hiddenTiles.size === catalogCards.length);
     }
     services.hidden = active;
   }
@@ -152,9 +156,138 @@
   function closeMenus() {
     dashboard.querySelectorAll(".service-actions:popover-open").forEach(panel => panel.hidePopover());
   }
+  const tileSettings = dashboard.querySelector("#gatewayTileSettings");
+  const tileDialog = dashboard.querySelector("#tileSettingsDialog");
+  const hiddenList = dashboard.querySelector("#hiddenTilesList");
+  const tileMessage = dashboard.querySelector("#tileSettingsMessage");
+  const hideButtons = [];
+  let preferencesCsrf = "", savingPreferences = false, loadingPreferences = false, preferenceVersion = 0;
+  function applyHiddenTiles(hidden) {
+    const next = new Set(hidden.filter(id => tileNames.has(id)));
+    if (preferencesLoaded && next.size === hiddenTiles.size && [...next].every(id => hiddenTiles.has(id))) return;
+    preferencesLoaded = true;
+    hiddenTiles = next;
+    catalogCards.forEach(card => { card.hidden = hiddenTiles.has(card.dataset.service); });
+    tableContainer?.querySelectorAll("tr[data-service]").forEach(row => {
+      row.hidden = hiddenTiles.has(row.dataset.service);
+    });
+    dashboard.querySelectorAll(".catalog-group-heading").forEach(heading => {
+      let sibling = heading.nextElementSibling, visible = false;
+      while (sibling && sibling.matches(".service")) {
+        visible ||= !sibling.hidden;
+        sibling = sibling.nextElementSibling;
+      }
+      heading.hidden = !visible;
+    });
+    const allHidden = hiddenTiles.size === catalogCards.length;
+    dashboard.querySelector("#tileEmpty").hidden = !allHidden;
+    if (tableContainer) tableContainer.hidden = dashboard.dataset.view !== "table" || allHidden;
+    tileSettings.title = `Настройки плиток · скрыто: ${hiddenTiles.size}`;
+    tileSettings.setAttribute("aria-label", tileSettings.title);
+    renderHiddenList();
+  }
+  function renderHiddenList() {
+    if (!hiddenList) return;
+    hiddenList.replaceChildren();
+    if (!hiddenTiles.size) {
+      hiddenList.textContent = "Нет скрытых плиток.";
+      return;
+    }
+    for (const [id, name] of tileNames) {
+      if (!hiddenTiles.has(id)) continue;
+      const row = document.createElement("div");
+      row.className = "hidden-tile-row";
+      const label = document.createElement("span");
+      label.textContent = name;
+      const button = document.createElement("button");
+      button.type = "button";
+      button.textContent = "Показать";
+      button.setAttribute("aria-label", `Показать: ${name}`);
+      button.disabled = savingPreferences || !preferencesCsrf;
+      button.addEventListener("click", () => changeTileVisibility(id, false));
+      row.append(label, button);
+      hiddenList.append(row);
+    }
+  }
+  function enablePreferenceControls() {
+    hideButtons.forEach(button => { button.disabled = savingPreferences || !preferencesCsrf; });
+    if (tileSettings) tileSettings.disabled = !preferencesCsrf;
+    hiddenList?.querySelectorAll("button").forEach(button => {
+      button.disabled = savingPreferences || !preferencesCsrf;
+    });
+  }
+  async function loadPreferences() {
+    if (!tileSettings || savingPreferences || loadingPreferences) return;
+    loadingPreferences = true;
+    const version = preferenceVersion;
+    try {
+      const data = await request("/gateway-control/preferences", { signal: AbortSignal.timeout(5000) });
+      if (version === preferenceVersion) {
+        preferencesCsrf = data.csrf;
+        if (!savingPreferences) applyHiddenTiles(data.hidden);
+        if (message.textContent === "Не удалось загрузить настройки плиток.") message.textContent = "";
+      }
+    } catch {
+      if (!preferencesLoaded && !message.textContent) {
+        message.textContent = "Не удалось загрузить настройки плиток.";
+        message.dataset.error = "true";
+      }
+    } finally {
+      loadingPreferences = false;
+      enablePreferenceControls();
+    }
+  }
+  async function changeTileVisibility(id, hidden) {
+    if (savingPreferences || !preferencesCsrf) return;
+    savingPreferences = true;
+    preferenceVersion++;
+    enablePreferenceControls();
+    const feedback = tileDialog.open ? tileMessage : message;
+    feedback.textContent = "Сохраняем…";
+    feedback.dataset.error = "false";
+    try {
+      const data = await request("/gateway-control/preferences", {
+        method: "POST", signal: AbortSignal.timeout(10000),
+        headers: {"Content-Type": "application/json", "X-Gateway-CSRF": preferencesCsrf},
+        body: JSON.stringify({service: id, hidden})
+      });
+      applyHiddenTiles(data.hidden);
+      feedback.textContent = hidden ? `${tileNames.get(id)}: плитка скрыта. Вернуть можно в настройках.` : `${tileNames.get(id)}: плитка восстановлена.`;
+      if (hidden) tileSettings.focus({preventScroll: true});
+
+    } catch (error) {
+      feedback.textContent = "Не удалось сохранить настройку. Повторите попытку.";
+      feedback.dataset.error = "true";
+    } finally {
+      savingPreferences = false;
+      enablePreferenceControls();
+      if (!hidden && tileDialog.open) {
+        (hiddenList.querySelector("button:not(:disabled)") || dashboard.querySelector("#tileSettingsClose")).focus({preventScroll: true});
+      }
+      loadPreferences();
+    }
+  }
+  tileSettings?.addEventListener("click", () => {
+    closeMenus();
+    tileMessage.textContent = "";
+    renderHiddenList();
+    tileDialog.showModal();
+  });
+  dashboard.querySelector("#tileSettingsClose")?.addEventListener("click", () => tileDialog.close());
   dashboard.querySelectorAll(".service-menu").forEach(menu => {
     const trigger = menu.querySelector(".action-menu-trigger");
     const panel = menu.querySelector(".service-actions");
+    const service = panel.id.replace(/^actions-/, "");
+    if (tileNames.has(service)) {
+      const hide = document.createElement("button");
+      hide.type = "button";
+      hide.className = "hide-tile-action";
+      hide.textContent = "Скрыть плитку";
+      hide.disabled = true;
+      hide.addEventListener("click", () => changeTileVisibility(service, true));
+      hideButtons.push(hide);
+      panel.append(hide);
+    }
     panel.addEventListener("beforetoggle", event => {
       trigger.setAttribute("aria-expanded", String(event.newState === "open"));
       if (event.newState !== "open") return;
@@ -339,6 +472,7 @@
   }
   async function poll() {
     pollNetworkMap();
+    loadPreferences();
     if (pending) return;
     try {
       await refresh();
@@ -351,6 +485,7 @@
       if (!message.textContent) message.textContent = "Управление недоступно. Ссылки на сервисы продолжают работать.";
     }
   }
+  window.addEventListener("focus", loadPreferences);
   poll();
   setInterval(poll, 15000);
 })();

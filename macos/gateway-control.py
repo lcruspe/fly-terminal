@@ -9,7 +9,8 @@ import logging
 import os
 from pathlib import Path
 import secrets
-from session_auth import session_for_request
+from session_auth import default_store, session_for_request
+import sqlite3
 import subprocess
 import threading
 import time
@@ -28,6 +29,7 @@ GROUPS = {
 ACTIONS = {key: ("start", "stop", "restart") for key in (*GROUPS, "fallback")}
 ACTIONS["openwrt"] = ("vpn-connect", "vpn-disconnect")
 LOCKS = {key: threading.Lock() for key in ACTIONS}
+CATALOG_TILES = frozenset(("terminal", "browser", "roomaudio", "yt", "networkmap", "spruthub", "openwrt"))
 
 
 def run(args, timeout=35, check=True):
@@ -219,10 +221,36 @@ class Handler(BaseHTTPRequestHandler):
     def do_GET(self):
         if not self.authenticated():
             self.reply(401, {"ok": False, "error": "Требуется учётная запись администратора."})
+        elif self.path == "/gateway-control/preferences":
+            try:
+                hidden = default_store().hidden_tiles(os.environ["TERMINAL_USER"])
+                self.reply(200, {"ok": True, "hidden": hidden, "csrf": CSRF})
+            except (sqlite3.Error, OSError):
+                logging.exception("Could not read catalogue preferences")
+                self.reply(503, {"ok": False, "error": "Настройки плиток недоступны."})
         elif self.path == "/gateway-control/status":
             self.reply(200, status())
         else:
             self.reply(404, {"ok": False, "error": "Не найдено"})
+
+    def save_preferences(self):
+        try:
+            size = int(self.headers.get("Content-Length", "0"))
+            if not 0 < size <= 1024:
+                raise ValueError("Invalid size")
+            data = json.loads(self.rfile.read(size))
+            service, hidden = data.get("service"), data.get("hidden")
+            if not isinstance(service, str) or service not in CATALOG_TILES or type(hidden) is not bool:
+                raise ValueError("Invalid preference")
+        except (ValueError, AttributeError, TypeError):
+            self.reply(400, {"ok": False, "error": "Недопустимая настройка плитки."})
+            return
+        try:
+            hidden_tiles = default_store().set_tile_hidden(os.environ["TERMINAL_USER"], service, hidden)
+            self.reply(200, {"ok": True, "hidden": hidden_tiles})
+        except (sqlite3.Error, OSError):
+            logging.exception("Could not save catalogue preferences")
+            self.reply(503, {"ok": False, "error": "Не удалось сохранить настройку плитки."})
 
     def do_POST(self):
         if not self.authenticated():
@@ -233,6 +261,9 @@ class Handler(BaseHTTPRequestHandler):
                 not hmac.compare_digest(self.headers.get("X-Gateway-CSRF", "").encode(), CSRF.encode()) or
                 self.headers.get("Content-Type", "").split(";")[0] != "application/json"):
             self.reply(403, {"ok": False, "error": "Запрос отклонён. Обновите страницу."})
+            return
+        if self.path == "/gateway-control/preferences":
+            self.save_preferences()
             return
         if self.path != "/gateway-control/action":
             self.reply(404, {"ok": False, "error": "Не найдено"})

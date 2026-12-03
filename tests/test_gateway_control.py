@@ -5,12 +5,14 @@ import os
 import sys
 from pathlib import Path
 import threading
+import tempfile
 import unittest
 from unittest.mock import patch, MagicMock
 from urllib.error import HTTPError
 from urllib.request import Request, urlopen
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'macos'))
+from session_auth import SessionStore
 spec = importlib.util.spec_from_file_location('gateway_control', Path(__file__).resolve().parents[1] / 'macos/gateway-control.py')
 module = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(module)
@@ -56,14 +58,43 @@ class GatewayControlTests(unittest.TestCase):
         with patch.object(Path, 'read_text', side_effect=OSError):
             self.assertEqual(module.roomaudio_status(), {'roomaudio_source': 'unknown'})
 
-    def post(self, data, headers=None):
-        req = Request(self.url + '/gateway-control/action', data=json.dumps(data).encode(), headers=self.headers if headers is None else headers)
+    def post(self, data, headers=None, path='/gateway-control/action'):
+        req = Request(self.url + path, data=json.dumps(data).encode(), headers=self.headers if headers is None else headers)
         try:
             with urlopen(req, timeout=5) as response:
                 return response.status, json.load(response)
         except HTTPError as error:
             with error:
                 return error.code, json.load(error)
+
+    def test_tile_preferences_are_authenticated_persistent_and_do_not_control_services(self):
+        with tempfile.TemporaryDirectory() as temp:
+            db = Path(temp) / "sessions.sqlite3"
+            store = SessionStore(db)
+            path = "/gateway-control/preferences"
+            with patch.object(module, "default_store", return_value=store), patch.object(module, "execute") as execute:
+                def get(headers=None):
+                    with urlopen(Request(self.url + path, headers=headers or self.headers)) as response:
+                        return json.load(response)
+                self.assertEqual(get()["hidden"], [])
+                self.assertEqual(self.post({"service": "browser", "hidden": True}, path=path)[1]["hidden"], ["browser"])
+                self.assertEqual(self.post({"service": "yt", "hidden": True}, path=path)[1]["hidden"], ["browser", "yt"])
+                self.assertEqual(SessionStore(db).hidden_tiles("admin-test"), ["browser", "yt"])
+                store.set_tile_hidden("another-user", "terminal", True)
+                self.assertEqual(get()["hidden"], ["browser", "yt"])
+                store.revoke_all()
+                self.assertEqual(get()["hidden"], ["browser", "yt"])
+                self.assertEqual(self.post({"service": "browser", "hidden": False}, path=path)[1]["hidden"], ["yt"])
+                self.assertEqual(store.hidden_tiles("another-user"), ["terminal"])
+                for payload in ({"service": "native", "hidden": True}, {"service": "yt", "hidden": "false"}):
+                    self.assertEqual(self.post(payload, path=path)[0], 400)
+                for extra, expected in (({"Origin": "https://other.example"}, 403), ({"X-Gateway-CSRF": ""}, 403), ({"Authorization": ""}, 401)):
+                    self.assertEqual(self.post({"service": "yt", "hidden": False}, {**self.headers, **extra}, path=path)[0], expected)
+                with self.assertRaises(HTTPError) as err:
+                    get({"X-Fly-Auth-User": "admin-test"})
+                self.assertEqual(err.exception.code, 401)
+                err.exception.close()
+                execute.assert_not_called()
 
     def test_terminal_and_gateway_cannot_be_stopped(self):
         for service in ('terminal', 'ttyd', 'gateway', 'caddy'):

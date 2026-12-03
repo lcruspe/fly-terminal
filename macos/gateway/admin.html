@@ -58,10 +58,20 @@
             <path d="M20.9 13a9 9 0 0 1-10-10A9 9 0 1 0 20.9 13Z"/>
           </svg>
         </button>
+        <button type="button" class="theme-toggle" id="gatewayTileSettings" aria-label="Настройки плиток" title="Настройки плиток" aria-haspopup="dialog" disabled>
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 2h4l.6 2.5 1.5.9 2.4-.8 2.8 2.8-.8 2.4.9 1.5L24 12l-.6 2.7-2.5.6-.9 1.5.8 2.4-2.8 2.8-2.4-.8-1.5.9L14 24h-4l-.6-2.5-1.5-.9-2.4.8-2.8-2.8.8-2.4-.9-1.5L0 14v-4l2.5-.6.9-1.5-.8-2.4 2.8-2.8 2.4.8 1.5-.9Z" transform="translate(2 2) scale(.83)"/><circle cx="12" cy="12" r="3"/></svg>
+        </button>
         <div class="session-actions" data-session-actions aria-label="Сессия"></div>
       </div>
     </div>
     <p class="catalog-message" role="status" aria-live="polite"></p>
+    <dialog class="tile-settings" id="tileSettingsDialog" aria-labelledby="tileSettingsTitle">
+      <div class="tile-settings-header"><h2 id="tileSettingsTitle">Скрытые плитки</h2><button type="button" id="tileSettingsClose" aria-label="Закрыть">✕</button></div>
+      <p>Скрытые сервисы продолжают работать. Настройки сохраняются для вашей учётной записи.</p>
+      <div id="hiddenTilesList"></div>
+      <p id="tileSettingsMessage" role="status" aria-live="polite"></p>
+    </dialog>
+    <div class="tile-empty" id="tileEmpty" hidden>Все плитки скрыты. Верните нужные сервисы в настройках плиток.</div>
     <section class="services" aria-label="Каталог сервисов">
       <div class="catalog-group-heading">
         <div class="catalog-group-title"><span class="group-index" aria-hidden="true">01</span><h3>Приложения</h3></div>

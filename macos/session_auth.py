@@ -63,6 +63,9 @@ class SessionStore:
                        "token_hash TEXT PRIMARY KEY, username TEXT NOT NULL, "
                        "issued INTEGER NOT NULL, expires INTEGER NOT NULL)")
             db.execute("CREATE INDEX IF NOT EXISTS sessions_expiry ON sessions(expires)")
+            db.execute("CREATE TABLE IF NOT EXISTS gateway_hidden_tiles ("
+                       "username TEXT NOT NULL, service TEXT NOT NULL, "
+                       "PRIMARY KEY (username, service))")
 
     @contextmanager
     def _connect(self):
@@ -99,6 +102,27 @@ class SessionStore:
             with self._connect() as db:
                 db.execute("DELETE FROM sessions WHERE token_hash = ?",
                            (sha256(token.encode("ascii")).hexdigest(),))
+
+    def hidden_tiles(self, username):
+        with self._connect() as db:
+            return self._hidden_tiles(db, username)
+
+    @staticmethod
+    def _hidden_tiles(db, username):
+        return [row[0] for row in db.execute(
+            "SELECT service FROM gateway_hidden_tiles WHERE username = ? ORDER BY service",
+            (username,))]
+
+    def set_tile_hidden(self, username, service, hidden):
+        # One row per tile: concurrent changes to different tiles never overwrite each other.
+        with self._connect() as db:
+            if hidden:
+                db.execute("INSERT OR IGNORE INTO gateway_hidden_tiles VALUES (?, ?)",
+                           (username, service))
+            else:
+                db.execute("DELETE FROM gateway_hidden_tiles WHERE username = ? AND service = ?",
+                           (username, service))
+            return self._hidden_tiles(db, username)
 
     def revoke_all(self):
         with self._connect() as db:
