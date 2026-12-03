@@ -217,3 +217,23 @@ choices are preserved. Visual references: 1999 Palm V product brochure
 (https://docs.rs-online.com/c93c/0900766b8002c7cd.pdf), Palm IIIxe display
 close-up (https://old-organizers.com/MorePicts/MP89.htm), and Psion Series 5
 display photos (https://pdamuseum.eu/pda/psion-5/).
+
+### Mac mini CPU monitor (2026-12-04)
+
+The admin catalogue has a compact CPU widget below the service catalogue in
+both tile and table modes. A vertical ten-segment meter shows total CPU usage;
+the five busiest actual processes show their percentage and partially filled
+segments on the same 0–100% scale (share of all logical CPUs, not the per-core
+percentage reported by macOS top). The widget inherits all ten Gateway themes:
+Classic, Retro Pixel and six Retro LCD palettes. Process names are executable
+basenames only; neither full paths nor command arguments are returned.
+
+The authenticated read-only /gateway-control/cpu route uses two macOS top
+samples one second apart; the initial non-delta sample and the sampling process
+itself are excluded. A two-second shared cache serializes concurrent client
+requests; collection runs only on demand. The widget pauses polling in a hidden
+tab, refreshes immediately on return, never overlaps requests, and explicitly
+marks stale or unavailable samples. Widget settings offer 5, 10 (default), 15,
+30 or 60 seconds; the interval is stored per account in the existing SQLite
+preferences store with the same admin/CSRF checks as tile visibility.
+No new service, dependencies or Caddy routes are required.

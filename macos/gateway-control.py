@@ -9,7 +9,8 @@ import logging
 import os
 from pathlib import Path
 import secrets
-from session_auth import default_store, session_for_request
+from session_auth import default_store, session_for_request, GATEWAY_CPU_INTERVALS
+from gateway_metrics import cpu_snapshot
 import sqlite3
 import subprocess
 import threading
@@ -223,13 +224,21 @@ class Handler(BaseHTTPRequestHandler):
             self.reply(401, {"ok": False, "error": "Требуется учётная запись администратора."})
         elif self.path == "/gateway-control/preferences":
             try:
-                hidden = default_store().hidden_tiles(os.environ["TERMINAL_USER"])
-                self.reply(200, {"ok": True, "hidden": hidden, "csrf": CSRF})
+                store = default_store()
+                user = os.environ["TERMINAL_USER"]
+                self.reply(200, {"ok": True, "hidden": store.hidden_tiles(user),
+                                 "cpu_interval": store.cpu_interval(user), "csrf": CSRF})
             except (sqlite3.Error, OSError):
                 logging.exception("Could not read catalogue preferences")
                 self.reply(503, {"ok": False, "error": "Настройки плиток недоступны."})
         elif self.path == "/gateway-control/status":
             self.reply(200, status())
+        elif self.path == "/gateway-control/cpu":
+            try:
+                self.reply(200, cpu_snapshot())
+            except (OSError, RuntimeError, ValueError, subprocess.SubprocessError):
+                logging.warning("CPU snapshot unavailable")
+                self.reply(503, {"ok": False, "error": "Не удалось получить нагрузку CPU."})
         else:
             self.reply(404, {"ok": False, "error": "Не найдено"})
 
@@ -239,18 +248,29 @@ class Handler(BaseHTTPRequestHandler):
             if not 0 < size <= 1024:
                 raise ValueError("Invalid size")
             data = json.loads(self.rfile.read(size))
-            service, hidden = data.get("service"), data.get("hidden")
-            if not isinstance(service, str) or service not in CATALOG_TILES or type(hidden) is not bool:
+            if not isinstance(data, dict):
                 raise ValueError("Invalid preference")
+            if "cpu_interval" in data:
+                seconds = data["cpu_interval"]
+                if set(data) != {"cpu_interval"} or type(seconds) is not int or seconds not in GATEWAY_CPU_INTERVALS:
+                    raise ValueError("Invalid CPU refresh interval")
+            else:
+                service, hidden = data.get("service"), data.get("hidden")
+                if not isinstance(service, str) or service not in CATALOG_TILES or type(hidden) is not bool:
+                    raise ValueError("Invalid preference")
         except (ValueError, AttributeError, TypeError):
-            self.reply(400, {"ok": False, "error": "Недопустимая настройка плитки."})
+            self.reply(400, {"ok": False, "error": "Недопустимая настройка."})
             return
         try:
-            hidden_tiles = default_store().set_tile_hidden(os.environ["TERMINAL_USER"], service, hidden)
-            self.reply(200, {"ok": True, "hidden": hidden_tiles})
+            store = default_store()
+            user = os.environ["TERMINAL_USER"]
+            if "cpu_interval" in data:
+                self.reply(200, {"ok": True, "cpu_interval": store.set_cpu_interval(user, seconds)})
+            else:
+                self.reply(200, {"ok": True, "hidden": store.set_tile_hidden(user, service, hidden)})
         except (sqlite3.Error, OSError):
             logging.exception("Could not save catalogue preferences")
-            self.reply(503, {"ok": False, "error": "Не удалось сохранить настройку плитки."})
+            self.reply(503, {"ok": False, "error": "Не удалось сохранить настройку."})
 
     def do_POST(self):
         if not self.authenticated():

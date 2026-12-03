@@ -19,6 +19,8 @@ import time
 from urllib.parse import quote, urlsplit
 
 DURATION = 30 * 24 * 60 * 60
+GATEWAY_CPU_INTERVALS = frozenset((5, 10, 15, 30, 60))
+GATEWAY_CPU_DEFAULT_INTERVAL = 10
 COOKIE_NAME = "fly_session"
 HOME = Path.home()
 DB_PATH = Path(os.environ.get("FLY_SESSION_DB", str(HOME / ".config/fly-terminal-mac/sessions.sqlite3")))
@@ -66,6 +68,8 @@ class SessionStore:
             db.execute("CREATE TABLE IF NOT EXISTS gateway_hidden_tiles ("
                        "username TEXT NOT NULL, service TEXT NOT NULL, "
                        "PRIMARY KEY (username, service))")
+            db.execute("CREATE TABLE IF NOT EXISTS gateway_cpu_preferences ("
+                       "username TEXT PRIMARY KEY, interval_seconds INTEGER NOT NULL)")
 
     @contextmanager
     def _connect(self):
@@ -123,6 +127,21 @@ class SessionStore:
                 db.execute("DELETE FROM gateway_hidden_tiles WHERE username = ? AND service = ?",
                            (username, service))
             return self._hidden_tiles(db, username)
+
+    def cpu_interval(self, username):
+        with self._connect() as db:
+            row = db.execute("SELECT interval_seconds FROM gateway_cpu_preferences WHERE username = ?",
+                             (username,)).fetchone()
+        return row[0] if row and row[0] in GATEWAY_CPU_INTERVALS else GATEWAY_CPU_DEFAULT_INTERVAL
+
+    def set_cpu_interval(self, username, seconds):
+        if type(seconds) is not int or seconds not in GATEWAY_CPU_INTERVALS:
+            raise ValueError("Invalid CPU refresh interval")
+        with self._connect() as db:
+            db.execute("INSERT INTO gateway_cpu_preferences VALUES (?, ?) "
+                       "ON CONFLICT(username) DO UPDATE SET interval_seconds = excluded.interval_seconds",
+                       (username, seconds))
+        return seconds
 
     def revoke_all(self):
         with self._connect() as db:

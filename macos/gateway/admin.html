@@ -153,6 +153,34 @@
         <div class="service-menu"><button type="button" class="action-menu-trigger" aria-label="Действия: OpenWrt" aria-haspopup="dialog" aria-controls="actions-openwrt" popovertarget="actions-openwrt" aria-expanded="false" title="Действия: OpenWrt"><span class="menu-icon" aria-hidden="true"></span></button><div class="service-actions" id="actions-openwrt" popover="auto" role="dialog" aria-label="Действия: OpenWrt"><a class="action-link" href="http://192.168.1.115/">Панель роутера</a><a class="action-link" href="http://192.168.1.115/cgi-bin/luci/admin/services/amnezia-locations">Amnezia VPN</a><div data-controls="openwrt"></div></div></div>
       </article>
     </section>
+    <section id="gatewayCpuWidget" class="cpu-widget" aria-labelledby="gatewayCpuHeading" data-cpu-state="loading">
+      <div class="cpu-widget-header">
+        <h2 id="gatewayCpuHeading">Mac mini · ТОП-5</h2>
+        <span id="gatewayCpuLive" class="cpu-live"><span class="cpu-live-dot" aria-hidden="true"></span><span id="gatewayCpuLiveText">Загрузка</span></span>
+        <span id="gatewayCpuUpdated" class="cpu-updated" title="Время последнего измерения"></span>
+        <button type="button" class="cpu-settings-trigger" id="gatewayCpuSettings" aria-label="Настройки монитора CPU" title="Настройки монитора CPU" aria-haspopup="dialog">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 2h4l.6 2.5 1.5.9 2.4-.8 2.8 2.8-.8 2.4.9 1.5L24 12l-.6 2.7-2.5.6-.9 1.5.8 2.4-2.8 2.8-2.4-.8-1.5.9L14 24h-4l-.6-2.5-1.5-.9-2.4.8-2.8-2.8.8-2.4-.9-1.5L0 14v-4l2.5-.6.9-1.5-.8-2.4 2.8-2.8 2.4.8 1.5-.9Z" transform="translate(2 2) scale(.83)"/><circle cx="12" cy="12" r="3"/></svg>
+        </button>
+      </div>
+      <div class="cpu-widget-body">
+        <div class="cpu-total">
+          <strong id="gatewayCpuTotal" class="cpu-total-value">—</strong>
+          <div class="cpu-meter cpu-meter-vertical" id="gatewayCpuMeter" role="meter" aria-label="Общая нагрузка CPU" aria-valuemin="0" aria-valuemax="100"></div>
+          <span class="cpu-total-label">CPU</span>
+        </div>
+        <div class="cpu-processes" id="gatewayCpuProcesses" aria-label="Пять процессов по нагрузке CPU"></div>
+      </div>
+      <p id="gatewayCpuNotice" class="cpu-notice" role="status" hidden></p>
+    </section>
+    <dialog class="tile-settings cpu-settings" id="gatewayCpuDialog" aria-labelledby="gatewayCpuSettingsTitle">
+      <div class="tile-settings-header"><h2 id="gatewayCpuSettingsTitle">Монитор Mac mini</h2><button type="button" id="gatewayCpuSettingsClose" aria-label="Закрыть">✕</button></div>
+      <label for="gatewayCpuInterval" class="cpu-setting-label">Частота обновления</label>
+      <select id="gatewayCpuInterval" disabled>
+        <option value="5">5 секунд</option><option value="10" selected>10 секунд</option><option value="15">15 секунд</option><option value="30">30 секунд</option><option value="60">1 минута</option>
+      </select>
+      <p>Изменение сохраняется для учётной записи. Замеры выполняются только при активной странице. Нагрузка каждого процесса — доля общей мощности всех логических ядер Mac mini.</p>
+      <p id="gatewayCpuSettingsMessage" role="status"></p>
+    </dialog>
   </main>
   <script src="/gateway.js"></script>
   <script src="/auth/session-ui.js" defer></script>

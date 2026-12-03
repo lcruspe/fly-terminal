@@ -96,6 +96,50 @@ class GatewayControlTests(unittest.TestCase):
                 err.exception.close()
                 execute.assert_not_called()
 
+    def test_cpu_snapshot_is_admin_only_and_errors_are_explicit(self):
+        path = self.url + "/gateway-control/cpu"
+        sample = {"ok": True, "cpu": 16.9, "logical_cpus": 10, "sampled_at": 1800000000,
+                  "processes": [{"pid": 1, "name": "launchd", "cpu": 1.2}]}
+        with patch.object(module, "cpu_snapshot", return_value=sample) as read:
+            with self.assertRaises(HTTPError) as err:
+                urlopen(path)
+            self.assertEqual(err.exception.code, 401)
+            err.exception.close()
+            read.assert_not_called()
+            with urlopen(Request(path, headers=self.headers)) as response:
+                self.assertEqual(response.headers["Cache-Control"], "no-store")
+                self.assertEqual(json.load(response), sample)
+            read.assert_called_once()
+        with patch.object(module, "cpu_snapshot", side_effect=ValueError):
+            with self.assertRaises(HTTPError) as err:
+                urlopen(Request(path, headers=self.headers))
+            self.assertEqual(err.exception.code, 503)
+            err.exception.close()
+
+    def test_cpu_interval_persists_without_altering_hidden_tiles(self):
+        with tempfile.TemporaryDirectory() as temp:
+            db = Path(temp) / "sessions.sqlite3"
+            store = SessionStore(db)
+            path = "/gateway-control/preferences"
+            with patch.object(module, "default_store", return_value=store), patch.object(module, "execute") as execute:
+                def get():
+                    with urlopen(Request(self.url + path, headers=self.headers)) as response:
+                        return json.load(response)
+                self.assertEqual(get()["cpu_interval"], 10)
+                self.assertEqual(self.post({"service": "yt", "hidden": True}, path=path)[0], 200)
+                self.assertEqual(self.post({"cpu_interval": 30}, path=path)[1]["cpu_interval"], 30)
+                self.assertEqual(get()["hidden"], ["yt"])
+                self.assertEqual(get()["cpu_interval"], 30)
+                store.revoke_all()
+                self.assertEqual(SessionStore(db).cpu_interval("admin-test"), 30)
+                self.assertEqual(store.cpu_interval("another-user"), 10)
+                for invalid in (0, 1, 6, 999, True, "10", 10.0):
+                    self.assertEqual(self.post({"cpu_interval": invalid}, path=path)[0], 400)
+                self.assertEqual(self.post({"cpu_interval": 5, "hidden": True}, path=path)[0], 400)
+                self.assertEqual(self.post({"cpu_interval": 5}, {**self.headers, "X-Gateway-CSRF": ""}, path=path)[0], 403)
+                self.assertEqual(get()["cpu_interval"], 30)
+                execute.assert_not_called()
+
     def test_terminal_and_gateway_cannot_be_stopped(self):
         for service in ('terminal', 'ttyd', 'gateway', 'caddy'):
             with patch.object(module, 'execute') as execute:

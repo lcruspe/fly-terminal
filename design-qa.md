@@ -26,3 +26,20 @@ final result: passed
 ## Follow-up polish
 
 None required for the approved scope. Evidence screenshots remain local verification artifacts.
+
+## Mac mini CPU widget — approved concept 2 (2026-12-04)
+
+- Match: compact vertical segmented CPU meter at left; five process names,
+  normalized percentages and horizontal segmented meters at right. Widget
+  header has live/stale state, sample time and settings. The selected layout
+  is retained across all ten palettes rather than copying one palette's
+  decorative treatment to the others.
+- Visual review: Retro Pixel and Palm-like LCD captures from the browser
+  fixture at 428 CSS px. The five rows fit without wrapping or clipping.
+  Palette-specific segment fills, text and outlines remain legible.
+- Browser regression: `tests/gateway-cpu.browser.js` passed at 320, 428 and
+  1280 px across all ten themes. Checks cover interval persistence, rejected
+  preference writes, pause/resume, stale data and recovery, accurate partial
+  segments and table layout. Fixture values are synthetic; separate collector
+  verification used actual macOS top samples.
+- No physical iPhone test was performed.

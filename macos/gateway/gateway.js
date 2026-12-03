@@ -215,6 +215,19 @@
   const hiddenList = dashboard.querySelector("#hiddenTilesList");
   const tileMessage = dashboard.querySelector("#tileSettingsMessage");
   const hideButtons = [];
+  const cpuWidget = dashboard.querySelector("#gatewayCpuWidget");
+  const cpuIntervalSelect = dashboard.querySelector("#gatewayCpuInterval");
+  const cpuIntervals = new Set([5, 10, 15, 30, 60]);
+  let cpuInterval = 10, cpuStarted = false, cpuTimer = null, cpuController = null, cpuRefreshAgain = false;
+  let cpuLastSample = null, cpuRows = [], cpuTotalSegments = [];
+  const cpuFormat = new Intl.NumberFormat("ru-RU", {maximumFractionDigits: 1});
+  function applyCpuInterval(value) {
+    if (!cpuIntervals.has(value)) return;
+    const changed = cpuInterval !== value;
+    cpuInterval = value;
+    if (cpuIntervalSelect) cpuIntervalSelect.value = String(value);
+    if (changed && cpuStarted) scheduleCpu(false);
+  }
   let preferencesCsrf = "", savingPreferences = false, loadingPreferences = false, preferenceVersion = 0;
   function applyHiddenTiles(hidden) {
     const next = new Set(hidden.filter(id => tileNames.has(id)));
@@ -266,6 +279,7 @@
   function enablePreferenceControls() {
     hideButtons.forEach(button => { button.disabled = savingPreferences || !preferencesCsrf; });
     if (tileSettings) tileSettings.disabled = !preferencesCsrf;
+    if (cpuIntervalSelect) cpuIntervalSelect.disabled = savingPreferences || !preferencesCsrf;
     hiddenList?.querySelectorAll("button").forEach(button => {
       button.disabled = savingPreferences || !preferencesCsrf;
     });
@@ -278,7 +292,10 @@
       const data = await request("/gateway-control/preferences", { signal: AbortSignal.timeout(5000) });
       if (version === preferenceVersion) {
         preferencesCsrf = data.csrf;
-        if (!savingPreferences) applyHiddenTiles(data.hidden);
+        if (!savingPreferences) {
+          applyHiddenTiles(data.hidden);
+          applyCpuInterval(data.cpu_interval);
+        }
         if (message.textContent === "Не удалось загрузить настройки плиток.") message.textContent = "";
       }
     } catch {
@@ -320,6 +337,171 @@
       }
       loadPreferences();
     }
+  }
+  async function changeCpuInterval(value) {
+    if (savingPreferences || !preferencesCsrf || !cpuIntervals.has(value)) {
+      if (cpuIntervalSelect) cpuIntervalSelect.value = String(cpuInterval);
+      return;
+    }
+    savingPreferences = true;
+    preferenceVersion++;
+    enablePreferenceControls();
+    const feedback = dashboard.querySelector("#gatewayCpuSettingsMessage");
+    feedback.textContent = "Сохраняем…";
+    feedback.dataset.error = "false";
+    try {
+      const data = await request("/gateway-control/preferences", {
+        method: "POST", signal: AbortSignal.timeout(10000),
+        headers: {"Content-Type": "application/json", "X-Gateway-CSRF": preferencesCsrf},
+        body: JSON.stringify({cpu_interval: value})
+      });
+      if (data.cpu_interval !== value) throw new Error("Не удалось подтвердить настройку");
+      applyCpuInterval(data.cpu_interval);
+      feedback.textContent = "Сохранено";
+    } catch {
+      cpuIntervalSelect.value = String(cpuInterval);
+      feedback.textContent = "Не удалось сохранить. Повторите попытку.";
+      feedback.dataset.error = "true";
+    } finally {
+      savingPreferences = false;
+      enablePreferenceControls();
+      loadPreferences();
+    }
+  }
+  function buildMeter(meter) {
+    const segments = Array.from({length: 10}, () => {
+      const item = document.createElement("span");
+      item.className = "cpu-segment";
+      item.setAttribute("aria-hidden", "true");
+      meter.append(item);
+      return item;
+    });
+    return segments;
+  }
+  function drawMeter(meter, segments, value) {
+    const valid = typeof value === "number" && Number.isFinite(value) && value >= 0 && value <= 100;
+    segments.forEach((segment, i) => segment.style.setProperty("--segment-fill", valid ? Math.min(100, Math.max(0, value * 10 - i * 100)) + "%" : "0%"));
+    if (valid) {
+      meter.setAttribute("aria-valuenow", String(value));
+      meter.setAttribute("aria-valuetext", cpuFormat.format(value) + "%");
+    } else {
+      meter.removeAttribute("aria-valuenow");
+      meter.setAttribute("aria-valuetext", "Нет данных");
+    }
+  }
+  function cpuState(state, message = "") {
+    cpuWidget.dataset.cpuState = state;
+    dashboard.querySelector("#gatewayCpuLiveText").textContent = {loading:"Загрузка", live:"LIVE", stale:"Нет связи", error:"Нет данных", paused:"Пауза"}[state];
+    const notice = dashboard.querySelector("#gatewayCpuNotice");
+    if (notice.textContent !== message) notice.textContent = message;
+    notice.hidden = !message;
+  }
+  function renderCpu(data) {
+    const validPercent = x => typeof x === "number" && Number.isFinite(x) && x >= 0 && x <= 100;
+    if (!validPercent(data.cpu) || !Number.isFinite(data.sampled_at) || data.sampled_at <= 0 || !Array.isArray(data.processes) ||
+        !data.processes.every(p => typeof p.name === "string" && validPercent(p.cpu))) throw new Error("Некорректный замер CPU");
+    cpuLastSample = data.sampled_at;
+    dashboard.querySelector("#gatewayCpuTotal").textContent = cpuFormat.format(data.cpu) + "%";
+    drawMeter(dashboard.querySelector("#gatewayCpuMeter"), cpuTotalSegments, data.cpu);
+    cpuRows.forEach((row, i) => {
+      const process = data.processes[i];
+      row.name.textContent = process?.name || "—";
+      row.name.title = process?.name || "";
+      row.percent.textContent = process ? cpuFormat.format(process.cpu) + "%" : "—";
+      row.meter.setAttribute("aria-label", process ? "CPU: " + process.name : "Нет процесса");
+      drawMeter(row.meter, row.segments, process?.cpu);
+    });
+    dashboard.querySelector("#gatewayCpuUpdated").textContent = new Date(data.sampled_at * 1000).toLocaleTimeString("ru-RU", {hour:"2-digit", minute:"2-digit", second:"2-digit"});
+    cpuState("live");
+  }
+  function scheduleCpu(immediate = false) {
+    clearTimeout(cpuTimer);
+    cpuTimer = null;
+    if (!cpuStarted || document.hidden) return;
+    if (cpuController) {
+      cpuRefreshAgain ||= immediate;
+      return;
+    }
+    cpuTimer = setTimeout(refreshCpu, immediate ? 0 : cpuInterval * 1000);
+  }
+  async function refreshCpu() {
+    cpuTimer = null;
+    if (!cpuStarted || document.hidden || cpuController) return;
+    const controller = new AbortController();
+    cpuController = controller;
+    const started = Date.now();
+    const timeout = setTimeout(() => controller.abort(), 8500);
+    try {
+      const data = await request("/gateway-control/cpu", {signal: controller.signal});
+      if (!document.hidden) renderCpu(data);
+    } catch {
+      if (!document.hidden) {
+        cpuState(cpuLastSample ? "stale" : "error", cpuLastSample ? "Показан последний замер. Обновление недоступно." : "Нагрузка CPU пока недоступна.");
+      }
+    } finally {
+      clearTimeout(timeout);
+      cpuController = null;
+      const again = cpuRefreshAgain;
+      cpuRefreshAgain = false;
+      if (cpuStarted && !document.hidden) {
+        clearTimeout(cpuTimer);
+        cpuTimer = setTimeout(refreshCpu, again ? 0 : Math.max(0, cpuInterval * 1000 - (Date.now() - started)));
+      }
+    }
+  }
+  function pauseCpu() {
+    clearTimeout(cpuTimer);
+    cpuTimer = null;
+    cpuRefreshAgain = false;
+    cpuController?.abort();
+  }
+  function initCpuWidget() {
+    if (!cpuWidget) return;
+    const totalMeter = dashboard.querySelector("#gatewayCpuMeter");
+    cpuTotalSegments = buildMeter(totalMeter);
+    drawMeter(totalMeter, cpuTotalSegments);
+    const list = dashboard.querySelector("#gatewayCpuProcesses");
+    for (let i = 0; i < 5; i++) {
+      const row = document.createElement("div");
+      row.className = "cpu-process-row";
+      const name = document.createElement("span");
+      name.className = "cpu-process-name";
+      name.textContent = "—";
+      const percent = document.createElement("span");
+      percent.className = "cpu-process-percent";
+      percent.textContent = "—";
+      const meter = document.createElement("div");
+      meter.className = "cpu-meter cpu-meter-horizontal";
+      meter.setAttribute("role", "meter");
+      meter.setAttribute("aria-label", "Нет процесса");
+      meter.setAttribute("aria-valuemin", "0");
+      meter.setAttribute("aria-valuemax", "100");
+      const segments = buildMeter(meter);
+      drawMeter(meter, segments);
+      row.append(name, percent, meter);
+      list.append(row);
+      cpuRows.push({name, percent, meter, segments});
+    }
+    const dialog = dashboard.querySelector("#gatewayCpuDialog");
+    dashboard.querySelector("#gatewayCpuSettings").addEventListener("click", () => {
+      closeMenus();
+      dashboard.querySelector("#gatewayCpuSettingsMessage").textContent = "";
+      cpuIntervalSelect.value = String(cpuInterval);
+      dialog.showModal();
+      loadPreferences();
+    });
+    dashboard.querySelector("#gatewayCpuSettingsClose").addEventListener("click", () => dialog.close());
+    cpuIntervalSelect.addEventListener("change", () => changeCpuInterval(Number(cpuIntervalSelect.value)));
+    cpuStarted = true;
+    document.addEventListener("visibilitychange", () => {
+      if (document.hidden) {
+        pauseCpu();
+        cpuState("paused");
+      } else scheduleCpu(true);
+    });
+    window.addEventListener("pagehide", pauseCpu);
+    window.addEventListener("pageshow", event => { if (event.persisted) scheduleCpu(true); });
+    scheduleCpu(true);
   }
   tileSettings?.addEventListener("click", () => {
     closeMenus();
@@ -542,4 +724,5 @@
   window.addEventListener("focus", loadPreferences);
   poll();
   setInterval(poll, 15000);
+  initCpuWidget();
 })();
