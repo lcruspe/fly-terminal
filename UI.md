@@ -200,3 +200,20 @@ health indicators rather than color alone. Pixelify Sans is bundled into the
 protected stylesheet under SIL OFL 1.1 (see macos/gateway/PIXELIFY-SANS-LICENSE.txt);
 the LCD icons are original 16×16 pixel silhouettes. The restricted Sprut.Hub
 catalog and the Fly Terminal shell are unaffected.
+
+### Gateway compact toolbar and LCD substrate (2026-12-04)
+
+On mobile, all seven toolbar actions remain in one non-wrapping row, including
+the asynchronous session menu; at narrow widths (≤400 px) the tile/table
+switch uses accessible icons instead of text. The session trigger uses an
+account/menu icon on mobile while retaining its accessible name and full
+desktop label. The restricted Sprut.Hub page is unchanged.
+
+Retro Pixel no longer uses a decorative 8 px dot wallpaper. Retro LCD uses
+a uniform, narrow, low-contrast dark pixel separation grid on a smooth field,
+rather than overlapping bright lines and stipple. The existing 0–100% texture
+setting controls only the gap contrast; glyphs, status text and palette
+choices are preserved. Visual references: 1999 Palm V product brochure
+(https://docs.rs-online.com/c93c/0900766b8002c7cd.pdf), Palm IIIxe display
+close-up (https://old-organizers.com/MorePicts/MP89.htm), and Psion Series 5
+display photos (https://pdamuseum.eu/pda/psion-5/).

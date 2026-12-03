@@ -217,6 +217,7 @@ body.dashboard-page {
   background: #151d28;
 }
 .view-switch button { min-height: 36px; padding: 8px 16px; color: #a7b7cb; font-size: 12px; font-weight: 600; }
+.view-mode-icon { display: none; }
 .view-switch button:hover { color: #f2f6ff; background: #243146; }
 .view-switch button[aria-pressed=true] { background: #30466b; color: #e6efff; }
 
@@ -541,10 +542,11 @@ body.dashboard-page .gateway-overview { min-width: 185px; padding: 10px 12px; }
   body.dashboard-page .overview-detail { display: none; }
   body.dashboard-page .overview-indicator { flex-basis: 7px; width: 7px; height: 7px; }
   body.dashboard-page .catalog-controls { display: block; margin: 6px 0 8px; }
-  body.dashboard-page .catalog-toolbar { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 6px; }
-  body.dashboard-page .view-switch { order: 0; width: auto; flex: 0 0 auto; padding: 2px; }
-  body.dashboard-page .view-switch button { min-height: 38px; padding: 8px 12px; font-size: 11px; }
-  body.dashboard-page .session-actions { order: 1; flex: 0 1 auto; flex-wrap: nowrap; gap: 5px; }
+  /* One nonwrapping row, even after the asynchronously loaded session control joins it. */
+  body.dashboard-page .catalog-toolbar { --toolbar-button-size: 44px; display: flex; align-items: center; justify-content: space-between; flex-wrap: nowrap; gap: 4px; }
+  body.dashboard-page .view-switch { order: 0; width: auto; flex: 1 1 0; min-width: 0; max-width: 180px; height: 44px; padding: 2px; }
+  body.dashboard-page .view-switch button { display: inline-flex; align-items: center; justify-content: center; flex: 1 1 0; min-width: 0; min-height: 0; height: 100%; padding: 0 3px; font-size: 11px; white-space: nowrap; }
+  body.dashboard-page .session-actions { order: 2; flex: 0 0 var(--toolbar-button-size); width: var(--toolbar-button-size); min-width: 0; flex-wrap: nowrap; gap: 0; }
   body.dashboard-page .session-actions > span { display: none; }
   body.dashboard-page .session-actions button { min-height: 42px; padding: 6px 7px; font-size: 11px; line-height: 1.1; }
   body.dashboard-page .services {
@@ -696,7 +698,7 @@ body.dashboard-page .theme-toggle:hover { background: #304562; }
 html:not([data-gateway-theme="light"]) .theme-icon-moon,
 html[data-gateway-theme="light"] .theme-icon-sun { display: none; }
 @media (max-width: 650px) {
-  body.dashboard-page .theme-toggle { order: 1; flex: 0 0 44px; }
+  body.dashboard-page .theme-toggle { order: 1; flex: 0 0 var(--toolbar-button-size); width: var(--toolbar-button-size); min-width: 0; }
   body.dashboard-page .session-actions { order: 2; }
 }
 
@@ -905,7 +907,7 @@ html[data-gateway-style="retro"] body.dashboard-page {
   --muted: var(--retro-muted);
   --accent: var(--retro-accent);
   color: var(--retro-ink);
-  background: radial-gradient(var(--retro-shadow) 0.7px, transparent 0.7px) 0 0 / 8px 8px, var(--retro-bg);
+  background: linear-gradient(0deg, rgb(0 0 0 / 5%) 0 1px, transparent 1px) 0 0 / 3px 3px, linear-gradient(90deg, rgb(0 0 0 / 5%) 0 1px, transparent 1px) 0 0 / 3px 3px, var(--retro-bg);
   font-family: ui-monospace, Menlo, Monaco, "Courier New", monospace;
 }
 html[data-gateway-style="retro"] body.dashboard-page :is(.gateway-header h1,.catalog-intro h2,.catalog-group-heading h3,.service-main,.service-table .service-main,.overview-copy strong,.action-group h2,.session-actions) {
@@ -1007,8 +1009,23 @@ html[data-gateway-style="retro"] body.dashboard-page .session-actions .session-m
 html[data-gateway-style="retro"] body.dashboard-page .session-actions .session-menu .session-revoke,
 html[data-gateway-style="retro"] .session-menu .session-error { color: var(--retro-down) !important; }
 @media (max-width: 650px) {
-  body.dashboard-page .session-actions .session-menu-trigger { min-height: 44px; padding: 6px 8px; }
+  body.dashboard-page .session-actions .session-menu-trigger {
+    display: inline-flex; align-items: center; justify-content: center;
+    width: 100%; height: 44px; min-height: 44px; padding: 0; font-size: 0;
+  }
+  body.dashboard-page .session-actions .session-menu-trigger::before {
+    content: ""; display: block; width: 20px; height: 20px; flex: 0 0 20px; background: currentColor;
+    mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='9' cy='7.5' r='3.5'/%3E%3Cpath d='M2.5 20v-2.5a6.5 6.5 0 0 1 13 0V20M16 10l3 3 3-3'/%3E%3C/svg%3E") center / contain no-repeat;
+    -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='9' cy='7.5' r='3.5'/%3E%3Cpath d='M2.5 20v-2.5a6.5 6.5 0 0 1 13 0V20M16 10l3 3 3-3'/%3E%3C/svg%3E") center / contain no-repeat;
+  }
   body:not(.dashboard-page) .session-actions { margin-top: 12px; }
+}
+@media (max-width: 400px) {
+  body.dashboard-page .view-mode-icon { display: block; }
+  body.dashboard-page .view-mode-label { display: none; }
+}
+@media (max-width: 350px) {
+  body.dashboard-page .catalog-toolbar { --toolbar-button-size: 40px; }
 }
 
 /* The logo derives its palette from the same semantic tokens as the UI. */
@@ -1075,7 +1092,7 @@ body.dashboard-page .lcd-settings { width: min(460px, calc(100vw - 24px)); }
 .lcd-palette-grid { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 6px; }
 body.dashboard-page .lcd-palette-grid button { min-width: 0; padding: 5px; display: grid; gap: 6px; align-content: start; font: inherit; font-size: 11px; line-height: 1.25; text-align: left; color: inherit; }
 body.dashboard-page .lcd-palette-grid button[aria-pressed=true] { outline: 2px solid var(--accent); outline-offset: -2px; }
-.lcd-swatch { display: grid; place-items: center; height: 40px; background: radial-gradient(var(--swatch-ink) .4px, transparent .8px) 0 0 / 4px 4px, var(--swatch-bg); color: var(--swatch-ink); border: 1px solid var(--swatch-ink); font: 600 23px "Gateway Pixelify", monospace; }
+.lcd-swatch { display: grid; place-items: center; height: 40px; background: linear-gradient(0deg, rgb(0 0 0 / 9%) 0 1px, transparent 1px) 0 0 / 3px 3px, linear-gradient(90deg, rgb(0 0 0 / 9%) 0 1px, transparent 1px) 0 0 / 3px 3px, var(--swatch-bg); color: var(--swatch-ink); border: 1px solid var(--swatch-ink); font: 600 23px "Gateway Pixelify", monospace; }
 [data-lcd="olive"] { --swatch-bg: #c6d59a; --swatch-ink: #213319; }
 [data-lcd="silver"] { --swatch-bg: #d3dce2; --swatch-ink: #26343c; }
 [data-lcd="sand"] { --swatch-bg: #eed7a3; --swatch-ink: #432d16; }
@@ -1085,8 +1102,8 @@ body.dashboard-page .lcd-palette-grid button[aria-pressed=true] { outline: 2px s
 .lcd-grain-label { display: flex; justify-content: space-between; gap: 8px; color: inherit; font-size: 13px; }
 #gatewayLcdGrain { width: 100%; margin: 8px 0; min-height: 32px; accent-color: var(--accent); }
 body.dashboard-page .lcd-off { width: 100%; margin-top: 8px; font-size: 13px; }
-html[data-gateway-style="lcd"] { color-scheme: dark; background: var(--lcd-bg); color: var(--lcd-ink); --lcd-grain: .75; }
-html[data-gateway-style="lcd"][data-gateway-theme="light"] { color-scheme: light; }
+html[data-gateway-style="lcd"] { color-scheme: dark; background: var(--lcd-bg); color: var(--lcd-ink); --lcd-grain: .75; --lcd-grid-opacity: .20; }
+html[data-gateway-style="lcd"][data-gateway-theme="light"] { color-scheme: light; --lcd-grid-opacity: .08; }
 html[data-gateway-lcd="olive"] { --lcd-bg: #c6d59a; --lcd-panel: #d1dda8; --lcd-hover: #b9cb88; --lcd-ink: #213319; --lcd-muted: #485b36; --lcd-edge: #53683c; }
 html[data-gateway-lcd="silver"] { --lcd-bg: #d3dce2; --lcd-panel: #e1e8eb; --lcd-hover: #c3d0d8; --lcd-ink: #26343c; --lcd-muted: #4b5c66; --lcd-edge: #586a75; }
 html[data-gateway-lcd="sand"] { --lcd-bg: #eed7a3; --lcd-panel: #f6e3b6; --lcd-hover: #e4c98b; --lcd-ink: #432d16; --lcd-muted: #735832; --lcd-edge: #806039; }
@@ -1100,9 +1117,8 @@ html[data-gateway-style="lcd"] body.dashboard-page {
   --border: var(--lcd-edge);
   --muted: var(--lcd-muted);
   --accent: var(--lcd-ink);
-  --lcd-grid-ink: color-mix(in srgb,var(--lcd-ink) calc(var(--lcd-grain)*17%),transparent);
-  --lcd-dot-ink: color-mix(in srgb,var(--lcd-ink) calc(var(--lcd-grain)*28%),transparent);
-  --lcd-grid: repeating-linear-gradient(0deg,var(--lcd-grid-ink) 0 1px,transparent 1px 3px), repeating-linear-gradient(90deg,var(--lcd-grid-ink) 0 1px,transparent 1px 3px), radial-gradient(var(--lcd-dot-ink) .5px,transparent .85px) 1px 1px / 5px 5px, radial-gradient(var(--lcd-dot-ink) .4px,transparent .85px) 2px 0 / 7px 7px;
+  --lcd-grid-ink: rgb(0 0 0 / calc(var(--lcd-grain) * var(--lcd-grid-opacity)));
+  --lcd-grid: linear-gradient(0deg,var(--lcd-grid-ink) 0 1px,transparent 1px) 0 0 / 3px 3px, linear-gradient(90deg,var(--lcd-grid-ink) 0 1px,transparent 1px) 0 0 / 3px 3px;
   color: var(--lcd-ink);
   background: var(--lcd-grid), var(--lcd-bg);
   font-family: "Gateway Pixelify", ui-monospace, Menlo, monospace;

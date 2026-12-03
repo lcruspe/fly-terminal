@@ -51,7 +51,7 @@ test('mobile controls are reachable, and table mode stacks without horizontal sc
   assert.match(css, /@media \(prefers-reduced-motion: reduce\)/);
   assert.match(css, /body\.dashboard-page \.services \{[\s\S]*?grid-template-columns: repeat\(2, minmax\(0, 1fr\)\)/);
   assert.match(css, /body\.dashboard-page \.catalog-group-heading \{ display: none; \}/);
-  assert.match(css, /body\.dashboard-page \.catalog-toolbar \{[^}]*flex-wrap: wrap;/);
+  assert.match(css, /body\.dashboard-page \.catalog-toolbar \{[^}]*flex-wrap: nowrap;/);
   assert.match(css, /body\.dashboard-page \.action-menu-trigger \{[^}]*width: 44px;[^}]*height: 44px;/);
 });
 

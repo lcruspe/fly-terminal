@@ -13,6 +13,19 @@ const presets = [
 ];
 (async () => {
   const browser = await chromium.launch({headless:true,channel:'chrome'});
+  const assertToolbar = async page => {
+    const metrics = await page.evaluate(() => {
+      const toolbar = document.querySelector('.catalog-toolbar').getBoundingClientRect();
+      const rects = [...document.querySelectorAll('.catalog-toolbar .view-switch button,.catalog-toolbar > .theme-toggle,.catalog-toolbar > .session-actions > .session-menu-trigger')].map(e=>e.getBoundingClientRect());
+      return {count:rects.length, row:Math.max(...rects.map(r=>r.top+r.height/2))-Math.min(...rects.map(r=>r.top+r.height/2)),
+        contained:rects.every(r=>r.left>=toolbar.left-1 && r.right<=toolbar.right+1 && r.width>0),
+        overlaps:rects.some((r,i)=>i>0 && rects[i-1].right>r.left+1)};
+    });
+    assert.equal(metrics.count,7);
+    assert.ok(metrics.row<=2,'Toolbar controls wrap or are misaligned: '+JSON.stringify(metrics));
+    assert.equal(metrics.contained,true);
+    assert.equal(metrics.overlaps,false);
+  };
   try {
     for (const viewport of [{width:1280,height:850},{width:428,height:926},{width:320,height:568}]) {
       const page = await browser.newPage({viewport});
@@ -31,8 +44,15 @@ const presets = [
       await page.goto('https://gateway.test/');
       await page.waitForFunction(() => !document.querySelector('#gatewayTileSettings').disabled);
       await page.locator('.session-menu-trigger').waitFor();
+      await assertToolbar(page);
       await page.locator('#gatewayThemeToggle').click();
+      await assertToolbar(page);
       await page.locator('#gatewayStyleToggle').click();
+      await assertToolbar(page);
+      await page.locator('#gatewayThemeToggle').click();
+      await assertToolbar(page);
+      await page.locator('#gatewayThemeToggle').click();
+      if (process.env.LCD_SCREENSHOTS && viewport.width === 428) { await page.locator('#gatewayThemeToggle').click(); await page.getByRole('button',{name:'Таблица',exact:true}).click(); await page.screenshot({path:'/tmp/gateway-retro-toolbar.png'}); await page.getByRole('button',{name:'Плитки',exact:true}).click(); await page.locator('#gatewayThemeToggle').click(); }
       assert.equal(await page.locator('html').getAttribute('data-gateway-theme'),'light');
       assert.equal(await page.locator('html').getAttribute('data-gateway-style'),'retro');
       for (const [id,mode,color] of presets) {
@@ -46,7 +66,7 @@ const presets = [
         const actual = await page.evaluate(async () => {
           await document.fonts.ready;
           const body = getComputedStyle(document.body);
-          return {background:body.backgroundColor,texture:body.backgroundImage,scheme:getComputedStyle(document.documentElement).colorScheme,
+          return {background:body.backgroundColor,texture:body.backgroundImage,size:body.backgroundSize,scheme:getComputedStyle(document.documentElement).colorScheme,
             menuColor:getComputedStyle(document.querySelector('.action-menu-trigger .menu-icon')).color,
             ink:getComputedStyle(document.querySelector('.action-menu-trigger')).color,
             font:[...document.fonts].some(f=>f.family.includes('Gateway Pixelify') && f.status==='loaded'),
@@ -54,7 +74,10 @@ const presets = [
             cards:[...document.querySelectorAll('article.service')].filter(e=>e.offsetWidth>0).length};
         });
         assert.equal(actual.background,color);
-        assert.match(actual.texture,/repeating-linear-gradient/);
+        assert.match(actual.texture,/linear-gradient/);
+        assert.doesNotMatch(actual.texture,/(radial|repeating-linear)-gradient/);
+        assert.match(actual.size,/3px 3px/);
+        await assertToolbar(page);
         assert.equal(actual.scheme,mode);
         assert.equal(actual.font,true);
         assert.equal(actual.menuColor,actual.ink);
