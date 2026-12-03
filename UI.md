@@ -181,3 +181,22 @@ VPN подключён; конфигурация роутера, Colima и гл�
 В меню действий каждого сервиса есть «Скрыть плитку». Кнопка настроек на общей панели открывает список скрытых плиток с командой «Показать». Видимость одинакова в плиточном и табличном режимах; пустые группы скрываются, настройки доступны даже при скрытии всех плиток. Состояние сервисов и общий индикатор доступности не меняются.
 
 Список хранится на Mac в таблице `gateway_hidden_tiles` существующей SQLite БД сессий, по имени проверенной учётной записи. GET/POST `/gateway-control/preferences` использует текущую административную авторизацию, CSRF и проверку Origin; запись по одной плитке атомарна, не затрагивает управление процессами. Данные сохраняются при выходе, отзыве сессий и очистке браузера. Клиенты обновляют видимость при открытии/возврате к странице и в существующем 15-секундном цикле. Ограниченный каталог Sprut.Hub и прежние права доступа не меняются.
+
+### Retro LCD — Gateway (2026-12-04)
+
+The catalog has an additional, opt-in LCD theme family; Classic and Retro Pixel
+remain independent unchanged choices. The LCD toolbar button opens a palette
+chooser and grain slider. Three light palettes (Olive LCD, Silver Matrix, Sand LCD)
+and three dark palettes (Night Phosphor, Amber Night, Blue Backlight) share the
+existing service layout, links, status updates, session menu and tile preferences.
+The light/dark button switches paired LCD palettes (Olive/Phosphor, Silver/Blue,
+Sand/Amber). Returning to the previous theme restores the previous Classic or
+Retro Pixel setting and its brightness. The 8-bit button selects Retro Pixel
+directly. LCD palette and grain (0–100%, default 75%) persist per browser/origin
+in localStorage, independently of the existing theme keys. No backend/session
+changes or additional static asset routes are required. CSS texture runs behind
+the content, with contrast-preserving palette tokens and square/cross/outline
+health indicators rather than color alone. Pixelify Sans is bundled into the
+protected stylesheet under SIL OFL 1.1 (see macos/gateway/PIXELIFY-SANS-LICENSE.txt);
+the LCD icons are original 16×16 pixel silhouettes. The restricted Sprut.Hub
+catalog and the Fly Terminal shell are unaffected.

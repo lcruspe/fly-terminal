@@ -14,6 +14,16 @@
         document.querySelector('meta[name="theme-color"]').content = "#f5f7fb";
       if (document.documentElement.dataset.gatewayStyle === "retro")
         document.querySelector('meta[name="theme-color"]').content = document.documentElement.dataset.gatewayTheme === "light" ? "#f8d69a" : "#171d31";
+      const lcd = localStorage.getItem("fly-gateway-lcd-v1");
+      const lcdColors = {olive:"#c6d59a",silver:"#d3dce2",sand:"#eed7a3",phosphor:"#112718",amber:"#25170d",blue:"#101d35"};
+      if (Object.hasOwn(lcdColors, lcd)) {
+        document.documentElement.dataset.gatewayLcd = lcd;
+        document.documentElement.dataset.gatewayStyle = "lcd";
+        document.documentElement.dataset.gatewayTheme = ["olive","silver","sand"].includes(lcd) ? "light" : "dark";
+        document.querySelector('meta[name="theme-color"]').content = lcdColors[lcd];
+        const grain = localStorage.getItem("fly-gateway-lcd-grain-v1");
+        if (grain !== null && Number.isFinite(Number(grain))) document.documentElement.style.setProperty("--lcd-grain", Math.max(0, Math.min(100, Number(grain))) / 100);
+      }
     } catch { document.documentElement.dataset.gatewayTheme = "dark"; document.documentElement.dataset.gatewayStyle = "classic"; }
   </script>
   <title>Fly Gateway · Сервисы Mac mini</title>
@@ -58,6 +68,7 @@
             <path d="M20.9 13a9 9 0 0 1-10-10A9 9 0 1 0 20.9 13Z"/>
           </svg>
         </button>
+        <button type="button" class="theme-toggle lcd-toggle" id="gatewayLcdToggle" aria-label="Темы Retro LCD" aria-haspopup="dialog" aria-controls="gatewayLcdDialog" aria-pressed="false" title="Retro LCD">LCD</button>
         <button type="button" class="theme-toggle" id="gatewayTileSettings" aria-label="Настройки плиток" title="Настройки плиток" aria-haspopup="dialog" disabled>
           <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 2h4l.6 2.5 1.5.9 2.4-.8 2.8 2.8-.8 2.4.9 1.5L24 12l-.6 2.7-2.5.6-.9 1.5.8 2.4-2.8 2.8-2.4-.8-1.5.9L14 24h-4l-.6-2.5-1.5-.9-2.4.8-2.8-2.8.8-2.4-.9-1.5L0 14v-4l2.5-.6.9-1.5-.8-2.4 2.8-2.8 2.4.8 1.5-.9Z" transform="translate(2 2) scale(.83)"/><circle cx="12" cy="12" r="3"/></svg>
         </button>
@@ -65,6 +76,27 @@
       </div>
     </div>
     <p class="catalog-message" role="status" aria-live="polite"></p>
+    <dialog class="tile-settings lcd-settings" id="gatewayLcdDialog" aria-labelledby="gatewayLcdTitle">
+      <div class="tile-settings-header"><h2 id="gatewayLcdTitle">Retro LCD</h2><button type="button" id="gatewayLcdClose" aria-label="Закрыть">✕</button></div>
+      <p>Палитры винтажных ЖК-экранов. Все функции Gateway остаются на месте.</p>
+      <fieldset class="lcd-palette-group"><legend>Светлые</legend>
+        <div class="lcd-palette-grid">
+          <button type="button" data-lcd="olive" aria-pressed="false"><span class="lcd-swatch">Aa ▦</span><span>Olive LCD</span></button>
+          <button type="button" data-lcd="silver" aria-pressed="false"><span class="lcd-swatch">Aa ▦</span><span>Silver Matrix</span></button>
+          <button type="button" data-lcd="sand" aria-pressed="false"><span class="lcd-swatch">Aa ▦</span><span>Sand LCD</span></button>
+        </div>
+      </fieldset>
+      <fieldset class="lcd-palette-group"><legend>Тёмные</legend>
+        <div class="lcd-palette-grid">
+          <button type="button" data-lcd="phosphor" aria-pressed="false"><span class="lcd-swatch">Aa ▦</span><span>Night Phosphor</span></button>
+          <button type="button" data-lcd="amber" aria-pressed="false"><span class="lcd-swatch">Aa ▦</span><span>Amber Night</span></button>
+          <button type="button" data-lcd="blue" aria-pressed="false"><span class="lcd-swatch">Aa ▦</span><span>Blue Backlight</span></button>
+        </div>
+      </fieldset>
+      <label class="lcd-grain-label" for="gatewayLcdGrain">Зернистость экрана <output id="gatewayLcdGrainValue" for="gatewayLcdGrain">75%</output></label>
+      <input id="gatewayLcdGrain" type="range" min="0" max="100" step="5" value="75">
+      <button type="button" id="gatewayLcdOff" class="lcd-off">Вернуть предыдущую тему</button>
+    </dialog>
     <dialog class="tile-settings" id="tileSettingsDialog" aria-labelledby="tileSettingsTitle">
       <div class="tile-settings-header"><h2 id="tileSettingsTitle">Скрытые плитки</h2><button type="button" id="tileSettingsClose" aria-label="Закрыть">✕</button></div>
       <p>Скрытые сервисы продолжают работать. Настройки сохраняются для вашей учётной записи.</p>

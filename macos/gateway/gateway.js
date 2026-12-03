@@ -39,16 +39,37 @@
   const themeToggle = dashboard.querySelector("#gatewayThemeToggle");
   const styleStorageKey = "fly-gateway-style-v1";
   const styleToggle = dashboard.querySelector("#gatewayStyleToggle");
+  const root = document.documentElement;
+  const lcdStorageKey = "fly-gateway-lcd-v1";
+  const grainStorageKey = "fly-gateway-lcd-grain-v1";
+  const lcdPresets = {
+    olive: { mode: "light", pair: "phosphor", color: "#c6d59a", name: "Olive LCD" },
+    silver: { mode: "light", pair: "blue", color: "#d3dce2", name: "Silver Matrix" },
+    sand: { mode: "light", pair: "amber", color: "#eed7a3", name: "Sand LCD" },
+    phosphor: { mode: "dark", pair: "olive", color: "#112718", name: "Night Phosphor" },
+    amber: { mode: "dark", pair: "sand", color: "#25170d", name: "Amber Night" },
+    blue: { mode: "dark", pair: "silver", color: "#101d35", name: "Blue Backlight" }
+  };
+  const stored = (key) => { try { return localStorage.getItem(key); } catch { return null; } };
+  let baseTheme = stored(themeStorageKey) === "light" ? "light" : "dark";
+  let baseStyle = stored(styleStorageKey) === "retro" ? "retro" : "classic";
+  let lcdMode = Object.hasOwn(lcdPresets, root.dataset.gatewayLcd) ? root.dataset.gatewayLcd : "";
+  const lcdToggle = dashboard.querySelector("#gatewayLcdToggle");
+  const lcdDialog = dashboard.querySelector("#gatewayLcdDialog");
+  const lcdGrain = dashboard.querySelector("#gatewayLcdGrain");
+  const lcdGrainValue = dashboard.querySelector("#gatewayLcdGrainValue");
+  const lcdOff = dashboard.querySelector("#gatewayLcdOff");
   function applyStyle(mode, persist = false) {
-    const retro = mode === "retro";
-    document.documentElement.dataset.gatewayStyle = retro ? "retro" : "classic";
+    baseStyle = mode === "retro" ? "retro" : "classic";
+    const retro = !lcdMode && baseStyle === "retro";
+    root.dataset.gatewayStyle = lcdMode ? "lcd" : baseStyle;
     styleToggle?.setAttribute("aria-pressed", String(retro));
     styleToggle?.setAttribute("aria-label", retro ? "Включить классический стиль" : "Включить стиль Retro Pixel");
     if (styleToggle) styleToggle.title = retro ? "Классический стиль" : "Retro Pixel";
     if (persist) {
-      try { localStorage.setItem(styleStorageKey, retro ? "retro" : "classic"); } catch {}
+      try { localStorage.setItem(styleStorageKey, baseStyle); } catch {}
     }
-    applyTheme(document.documentElement.dataset.gatewayTheme);
+    applyTheme(lcdMode ? lcdPresets[lcdMode].mode : baseTheme);
   }
   function syncGatewayIcon() {
     const mark = dashboard.querySelector(".gateway-mark");
@@ -70,19 +91,52 @@
     themeToggle.setAttribute("aria-label", light ? "Включить тёмную тему" : "Включить светлую тему");
     themeToggle.title = light ? "Тёмная тема" : "Светлая тема";
     const color = document.querySelector('meta[name="theme-color"]');
-    if (color) color.content = document.documentElement.dataset.gatewayStyle === "retro"
+    if (color) color.content = lcdMode ? lcdPresets[lcdMode].color : root.dataset.gatewayStyle === "retro"
       ? (light ? "#f8d69a" : "#171d31") : (light ? "#f5f7fb" : "#0d1118");
     syncGatewayIcon();
     if (persist) {
-      try { localStorage.setItem(themeStorageKey, light ? "light" : "dark"); } catch {}
+      baseTheme = light ? "light" : "dark";
+      try { localStorage.setItem(themeStorageKey, baseTheme); } catch {}
     }
   }
-  applyStyle(document.documentElement.dataset.gatewayStyle);
+  function applyLcd(mode, persist = false) {
+    lcdMode = Object.hasOwn(lcdPresets, mode) ? mode : "";
+    root.dataset.gatewayLcd = lcdMode || "off";
+    lcdToggle?.setAttribute("aria-pressed", String(Boolean(lcdMode)));
+    if (lcdToggle) lcdToggle.title = lcdMode ? lcdPresets[lcdMode].name : "Retro LCD";
+    lcdDialog?.querySelectorAll("[data-lcd]").forEach(button => button.setAttribute("aria-pressed", String(button.dataset.lcd === lcdMode)));
+    if (lcdOff) lcdOff.disabled = !lcdMode;
+    if (persist) {
+      try { localStorage.setItem(lcdStorageKey, lcdMode || "off"); } catch {}
+    }
+    applyStyle(baseStyle);
+  }
+  function applyGrain(value, persist = false) {
+    const number = value === null || !Number.isFinite(Number(value)) ? 75 : Number(value);
+    const intensity = Math.max(0, Math.min(100, Math.round(number / 5) * 5));
+    root.style?.setProperty("--lcd-grain", String(intensity / 100));
+    if (lcdGrain) lcdGrain.value = String(intensity);
+    if (lcdGrainValue) lcdGrainValue.textContent = intensity + "%";
+    if (persist) {
+      try { localStorage.setItem(grainStorageKey, String(intensity)); } catch {}
+    }
+  }
+  applyGrain(stored(grainStorageKey));
+  applyLcd(lcdMode);
+  lcdToggle?.addEventListener("click", () => lcdDialog?.showModal());
+  dashboard.querySelector("#gatewayLcdClose")?.addEventListener("click", () => lcdDialog?.close());
+  lcdDialog?.querySelectorAll("[data-lcd]").forEach(button => button.addEventListener("click", () => applyLcd(button.dataset.lcd, true)));
+  lcdGrain?.addEventListener("input", () => applyGrain(lcdGrain.value, true));
+  lcdOff?.addEventListener("click", () => { applyLcd("", true); lcdDialog?.close(); });
   styleToggle?.addEventListener("click", () => {
-    applyStyle(document.documentElement.dataset.gatewayStyle === "retro" ? "classic" : "retro", true);
+    if (lcdMode) {
+      applyLcd("", true);
+      applyStyle("retro", true);
+    } else applyStyle(root.dataset.gatewayStyle === "retro" ? "classic" : "retro", true);
   });
   themeToggle.addEventListener("click", () => {
-    applyTheme(document.documentElement.dataset.gatewayTheme === "light" ? "dark" : "light", true);
+    if (lcdMode) applyLcd(lcdPresets[lcdMode].pair, true);
+    else applyTheme(root.dataset.gatewayTheme === "light" ? "dark" : "light", true);
   });
   const modes = ["tiles", "table"];
   const read = (key, fallback) => { try { return JSON.parse(localStorage.getItem(key)) ?? fallback; } catch { return fallback; } };
