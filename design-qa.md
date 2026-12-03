@@ -43,3 +43,18 @@ None required for the approved scope. Evidence screenshots remain local verifica
   segments and table layout. Fixture values are synthetic; separate collector
   verification used actual macOS top samples.
 - No physical iPhone test was performed.
+
+## Mobile Gateway larger type (2026-12-04)
+
+Compared the supplied Olive LCD phone screenshot to Chromium captures of
+the prior and revised layout at 428 CSS px. The fixture shows all seven
+services and a 100% CPU sample (the user screenshot hides one service).
+Prior/new measurements: title 13/14.98 px; status 10/12.41 px;
+CPU rows 11/13.70 px; total CPU 18/23.11 px; card height 94/107 px.
+The before, after and table captures were visually inspected. First-pass
+truncation of YT Transcript and Network Map was resolved with adaptive
+inline spacing and family-specific title sizes. All ten themes retained
+one toolbar row and two tile columns; no title clipping or page overflow
+across the tested 13 widths. Table column geometry passed at six widths;
+the two browser badges sit on one row at 428 px. Long process names retain
+intentional ellipsis. Physical iPhone/Safari was not independently tested.

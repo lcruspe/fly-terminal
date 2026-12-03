@@ -237,3 +237,22 @@ marks stale or unavailable samples. Widget settings offer 5, 10 (default), 15,
 30 or 60 seconds; the interval is stored per account in the existing SQLite
 preferences store with the same admin/CSRF checks as tile visibility.
 No new service, dependencies or Caddy routes are required.
+
+### Mobile Gateway typography and controls (2026-12-04)
+
+Mobile admin catalogue sizing now follows viewport width rather than a fixed
+small font. At 428 CSS px, the LCD catalogue title is approximately 15 px
+(previously 13), health badges 12.4 px (10), CPU rows 13.7 px (11), and total
+CPU 23.1 px (18). Toolbar controls grow to 48 px, card height to 107 px, and
+icons are enlarged while card action targets remain 44 px. All seven toolbar
+actions stay on one row and tiles remain in two columns. Spacing and font
+metrics adapt to narrower viewports and the wider Retro Pixel monospace
+glyphs, without wrapping or clipping the seven ordinary service names.
+Table rows retain their independent name/status/action columns; process names
+still ellipsize only when longer than the available column width. Desktop and
+restricted Sprut.Hub layouts and server behavior are unchanged.
+
+Regression coverage: `tests/gateway-mobile-type.browser.js` measures all ten
+themes at 13 widths from 320 to 650 CSS px, plus six widths in table mode;
+checks include 100% CPU values, the country status, two browser badges,
+toolbar, titles and column geometry.
