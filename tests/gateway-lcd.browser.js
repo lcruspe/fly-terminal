@@ -9,7 +9,9 @@ const presets = [
   ['sand','light','rgb(238, 215, 163)'],
   ['phosphor','dark','rgb(17, 39, 24)'],
   ['amber','dark','rgb(37, 23, 13)'],
-  ['blue','dark','rgb(16, 29, 53)']
+  ['blue','dark','rgb(16, 29, 53)'],
+  ['white','light','rgb(255, 255, 255)'],
+  ['black','dark','rgb(0, 0, 0)']
 ];
 (async () => {
   const browser = await chromium.launch({headless:true,channel:'chrome'});
@@ -74,6 +76,18 @@ const presets = [
             cards:[...document.querySelectorAll('article.service')].filter(e=>e.offsetWidth>0).length};
         });
         assert.equal(actual.background,color);
+        if (['white','black'].includes(id)) {
+          const mono = await page.evaluate(() => ({
+            ink:getComputedStyle(document.body).color,
+            panel:getComputedStyle(document.body).getPropertyValue('--surface').trim(),
+            meta:document.querySelector('meta[name="theme-color"]').content,
+            grain:getComputedStyle(document.body).getPropertyValue('--lcd-grid-rgb').trim()
+          }));
+          assert.equal(mono.ink,id==='white'?'rgb(0, 0, 0)':'rgb(255, 255, 255)');
+          assert.equal(mono.panel,id==='white'?'#fff':'#000');
+          assert.equal(mono.meta,id==='white'?'#ffffff':'#000000');
+          assert.equal(mono.grain,id==='white'?'0 0 0':'255 255 255');
+        }
         assert.match(actual.texture,/linear-gradient/);
         assert.doesNotMatch(actual.texture,/(radial|repeating-linear)-gradient/);
         assert.match(actual.size,/3px 3px/);
@@ -83,7 +97,8 @@ const presets = [
         assert.equal(actual.menuColor,actual.ink);
         assert.equal(actual.overflow,false,viewport.width+' '+id);
         assert.equal(actual.cards,7);
-        if (process.env.LCD_SCREENSHOTS && viewport.width === 428 && ['olive','phosphor'].includes(id)) {
+        if (process.env.LCD_SCREENSHOTS && viewport.width === 428 && ['olive','phosphor','white','black'].includes(id)) {
+          await page.waitForTimeout(250);
           await page.screenshot({path:'/tmp/gateway-lcd-'+id+'.png'});
         }
         await page.getByRole('button',{name:'Таблица',exact:true}).click();
@@ -101,10 +116,17 @@ const presets = [
       assert.equal(await page.locator('#gatewayLcdGrainValue').textContent(),'40%');
       await page.locator('#gatewayLcdClose').click();
       await page.reload();
-      assert.equal(await page.locator('html').getAttribute('data-gateway-lcd'),'blue');
+      assert.equal(await page.locator('html').getAttribute('data-gateway-lcd'),'black');
       assert.equal(await page.evaluate(()=>getComputedStyle(document.documentElement).getPropertyValue('--lcd-grain').trim()),'0.4');
       await page.locator('#gatewayThemeToggle').click();
-      assert.equal(await page.locator('html').getAttribute('data-gateway-lcd'),'silver');
+      assert.equal(await page.locator('html').getAttribute('data-gateway-lcd'),'white');
+      assert.equal(await page.locator('meta[name=theme-color]').getAttribute('content'),'#ffffff');
+      await page.reload();
+      assert.equal(await page.locator('html').getAttribute('data-gateway-lcd'),'white');
+      await page.locator('#gatewayThemeToggle').click();
+      assert.equal(await page.locator('html').getAttribute('data-gateway-lcd'),'black');
+      assert.equal(await page.locator('meta[name=theme-color]').getAttribute('content'),'#000000');
+      await page.locator('#gatewayThemeToggle').click();
       await page.locator('.session-menu-trigger').click();
       assert.equal(await page.locator('#gatewaySessionMenu').evaluate(e=>e.matches(':popover-open')),true);
       await page.keyboard.press('Escape');
@@ -112,6 +134,8 @@ const presets = [
       assert.equal(await page.locator('#tileSettingsDialog').evaluate(e=>e.open),true);
       await page.locator('#tileSettingsClose').click();
       await page.locator('#gatewayLcdToggle').click();
+      assert.equal(await page.locator('#gatewayLcdDialog [data-lcd]').count(),8);
+      assert.equal(await page.locator('#gatewayLcdDialog').evaluate(e=>e.scrollWidth<=e.clientWidth+1),true);
       if (process.env.LCD_SCREENSHOTS && viewport.width === 428) await page.screenshot({path:'/tmp/gateway-lcd-dialog.png'});
       await page.locator('#gatewayLcdOff').click();
       assert.equal(await page.locator('html').getAttribute('data-gateway-style'),'retro');

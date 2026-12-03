@@ -15,11 +15,11 @@
       if (document.documentElement.dataset.gatewayStyle === "retro")
         document.querySelector('meta[name="theme-color"]').content = document.documentElement.dataset.gatewayTheme === "light" ? "#f8d69a" : "#171d31";
       const lcd = localStorage.getItem("fly-gateway-lcd-v1");
-      const lcdColors = {olive:"#c6d59a",silver:"#d3dce2",sand:"#eed7a3",phosphor:"#112718",amber:"#25170d",blue:"#101d35"};
+      const lcdColors = {olive:"#c6d59a",silver:"#d3dce2",sand:"#eed7a3",phosphor:"#112718",amber:"#25170d",blue:"#101d35",white:"#ffffff",black:"#000000"};
       if (Object.hasOwn(lcdColors, lcd)) {
         document.documentElement.dataset.gatewayLcd = lcd;
         document.documentElement.dataset.gatewayStyle = "lcd";
-        document.documentElement.dataset.gatewayTheme = ["olive","silver","sand"].includes(lcd) ? "light" : "dark";
+        document.documentElement.dataset.gatewayTheme = ["olive","silver","sand","white"].includes(lcd) ? "light" : "dark";
         document.querySelector('meta[name="theme-color"]').content = lcdColors[lcd];
         const grain = localStorage.getItem("fly-gateway-lcd-grain-v1");
         if (grain !== null && Number.isFinite(Number(grain))) document.documentElement.style.setProperty("--lcd-grain", Math.max(0, Math.min(100, Number(grain))) / 100);
@@ -84,6 +84,7 @@
           <button type="button" data-lcd="olive" aria-pressed="false"><span class="lcd-swatch">Aa ▦</span><span>Olive LCD</span></button>
           <button type="button" data-lcd="silver" aria-pressed="false"><span class="lcd-swatch">Aa ▦</span><span>Silver Matrix</span></button>
           <button type="button" data-lcd="sand" aria-pressed="false"><span class="lcd-swatch">Aa ▦</span><span>Sand LCD</span></button>
+          <button type="button" data-lcd="white" aria-pressed="false"><span class="lcd-swatch">Aa ▦</span><span>Pure White</span></button>
         </div>
       </fieldset>
       <fieldset class="lcd-palette-group"><legend>Тёмные</legend>
@@ -91,6 +92,7 @@
           <button type="button" data-lcd="phosphor" aria-pressed="false"><span class="lcd-swatch">Aa ▦</span><span>Night Phosphor</span></button>
           <button type="button" data-lcd="amber" aria-pressed="false"><span class="lcd-swatch">Aa ▦</span><span>Amber Night</span></button>
           <button type="button" data-lcd="blue" aria-pressed="false"><span class="lcd-swatch">Aa ▦</span><span>Blue Backlight</span></button>
+          <button type="button" data-lcd="black" aria-pressed="false"><span class="lcd-swatch">Aa ▦</span><span>Pure Black</span></button>
         </div>
       </fieldset>
       <label class="lcd-grain-label" for="gatewayLcdGrain">Зернистость экрана <output id="gatewayLcdGrainValue" for="gatewayLcdGrain">75%</output></label>

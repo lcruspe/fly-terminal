@@ -48,7 +48,9 @@
     sand: { mode: "light", pair: "amber", color: "#eed7a3", name: "Sand LCD" },
     phosphor: { mode: "dark", pair: "olive", color: "#112718", name: "Night Phosphor" },
     amber: { mode: "dark", pair: "sand", color: "#25170d", name: "Amber Night" },
-    blue: { mode: "dark", pair: "silver", color: "#101d35", name: "Blue Backlight" }
+    blue: { mode: "dark", pair: "silver", color: "#101d35", name: "Blue Backlight" },
+    white: { mode: "light", pair: "black", color: "#ffffff", name: "Pure White" },
+    black: { mode: "dark", pair: "white", color: "#000000", name: "Pure Black" }
   };
   const stored = (key) => { try { return localStorage.getItem(key); } catch { return null; } };
   let baseTheme = stored(themeStorageKey) === "light" ? "light" : "dark";

@@ -186,11 +186,11 @@ VPN подключён; конфигурация роутера, Colima и гл�
 
 The catalog has an additional, opt-in LCD theme family; Classic and Retro Pixel
 remain independent unchanged choices. The LCD toolbar button opens a palette
-chooser and grain slider. Three light palettes (Olive LCD, Silver Matrix, Sand LCD)
-and three dark palettes (Night Phosphor, Amber Night, Blue Backlight) share the
+chooser and grain slider. Four light palettes (Olive LCD, Silver Matrix, Sand LCD, Pure White)
+and four dark palettes (Night Phosphor, Amber Night, Blue Backlight, Pure Black) share the
 existing service layout, links, status updates, session menu and tile preferences.
 The light/dark button switches paired LCD palettes (Olive/Phosphor, Silver/Blue,
-Sand/Amber). Returning to the previous theme restores the previous Classic or
+Sand/Amber, White/Black). Returning to the previous theme restores the previous Classic or
 Retro Pixel setting and its brightness. The 8-bit button selects Retro Pixel
 directly. LCD palette and grain (0–100%, default 75%) persist per browser/origin
 in localStorage, independently of the existing theme keys. No backend/session
@@ -224,8 +224,8 @@ The admin catalogue has a compact CPU widget below the service catalogue in
 both tile and table modes. A vertical ten-segment meter shows total CPU usage;
 the five busiest actual processes show their percentage and partially filled
 segments on the same 0–100% scale (share of all logical CPUs, not the per-core
-percentage reported by macOS top). The widget inherits all ten Gateway themes:
-Classic, Retro Pixel and six Retro LCD palettes. Process names are executable
+percentage reported by macOS top). The widget inherits all twelve Gateway themes:
+Classic, Retro Pixel and eight Retro LCD palettes. Process names are executable
 basenames only; neither full paths nor command arguments are returned.
 
 The authenticated read-only /gateway-control/cpu route uses two macOS top
@@ -252,7 +252,19 @@ Table rows retain their independent name/status/action columns; process names
 still ellipsize only when longer than the available column width. Desktop and
 restricted Sprut.Hub layouts and server behavior are unchanged.
 
-Regression coverage: `tests/gateway-mobile-type.browser.js` measures all ten
+Regression coverage: `tests/gateway-mobile-type.browser.js` measures all twelve
 themes at 13 widths from 320 to 650 CSS px, plus six widths in table mode;
 checks include 100% CPU values, the country status, two browser badges,
 toolbar, titles and column geometry.
+
+### Pure Black / Pure White LCD palettes (2026-12-04)
+
+The Retro LCD chooser also offers a neutral monochrome pair. Pure Black uses
+#000000 for the page and panels, #ffffff for text and borders; Pure White
+inverts these values. Secondary text, hover states and gauges use neutral
+gray only. The grain slider remains functional: the black palette uses a
+subtle light pixel-separation grid instead of an invisible black grid;
+zero grain produces an untextured, truly pure background. Light/dark toggles
+between the two palettes and their selection persists on reload, including
+the first-paint theme-color. Four swatches per group fit normal phone widths;
+two columns are used on very narrow screens. No server changes are needed.

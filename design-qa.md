@@ -58,3 +58,15 @@ one toolbar row and two tile columns; no title clipping or page overflow
 across the tested 13 widths. Table column geometry passed at six widths;
 the two browser badges sit on one row at 428 px. Long process names retain
 intentional ellipsis. Physical iPhone/Safari was not independently tested.
+
+## Pure monochrome Retro LCD pair (2026-12-04)
+
+Visually reviewed Pure Black, Pure White and the eight-palette chooser at
+428 CSS px. The existing monochrome pixel geometry, typography, status
+symbols and CPU widget layout remain intact. The two new palettes are
+paired by the light/dark control; page and panel base colors are exactly
+black/white, without colored accents. A low-contrast inverted grid
+preserves adjustable grain on black. Browser checks cover all eight LCD
+palettes, persistence, first-paint theme color, pair switching, chooser,
+table and overflow at 320/428/1280 px; the mobile layout test covers all
+twelve Gateway themes. Screenshots use simulated service statuses.

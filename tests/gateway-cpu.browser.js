@@ -61,7 +61,7 @@ const fake = {ok:true,cpu:76,logical_cpus:10,processes:[{name:'WindowServer',cpu
       await page.locator('#gatewayStyleToggle').click(); await layout();
       await page.locator('#gatewayThemeToggle').click(); await layout();
       if(width===428 && process.env.CPU_SCREENSHOTS) await widget.screenshot({path:'/tmp/gateway-cpu-retro.png'});
-      for(const id of ['olive','silver','sand','phosphor','amber','blue']){
+      for(const id of ['olive','silver','sand','white','phosphor','amber','blue','black']){
         await page.locator('#gatewayLcdToggle').click();
         await page.locator('[data-lcd="'+id+'"]').click();
         await page.locator('#gatewayLcdClose').click();
@@ -98,7 +98,7 @@ const fake = {ok:true,cpu:76,logical_cpus:10,processes:[{name:'WindowServer',cpu
       fail=false;
       await live();
       assert.deepEqual(errors,[]);
-      console.log('PASS: all ten themes, real-data rendering, admin interval, persistence, pause, stale/recovery, table and responsive layout @ '+width);
+      console.log('PASS: all twelve themes, real-data rendering, admin interval, persistence, pause, stale/recovery, table and responsive layout @ '+width);
       await page.close();
     }
   } finally {await browser.close();}
