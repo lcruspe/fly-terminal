@@ -1,4 +1,5 @@
 import http.client
+import json
 import importlib.util
 import socket
 import tempfile
@@ -15,6 +16,8 @@ spec.loader.exec_module(m)
 class FileExchangeTests(unittest.TestCase):
     def setUp(self):
         self.directory = tempfile.TemporaryDirectory()
+        self.limit_patch = patch.object(m, 'UPLOAD_LIMIT_FILE', Path(self.directory.name) / 'settings' / 'limit.json')
+        self.limit_patch.start()
         self.root_patch = patch.object(m, 'DOCUMENTS_DIR', Path(self.directory.name))
         self.mirror_patch = patch.object(m, 'mirror_document_to_browser', return_value=(True, None))
         self.root_patch.start(); self.mirror_patch.start()
@@ -23,7 +26,7 @@ class FileExchangeTests(unittest.TestCase):
 
     def tearDown(self):
         self.server.shutdown(); self.server.server_close()
-        self.root_patch.stop(); self.mirror_patch.stop(); self.directory.cleanup()
+        self.root_patch.stop(); self.mirror_patch.stop(); self.limit_patch.stop(); self.directory.cleanup()
 
     def upload(self, name, content):
         c = http.client.HTTPConnection(*self.server.server_address)
@@ -45,6 +48,22 @@ class FileExchangeTests(unittest.TestCase):
         with patch.object(m, 'MAX_UPLOAD_BYTES', 2):
             self.assertEqual(self.upload('big', b'big')[0], 413)
         self.assertEqual(list(Path(self.directory.name).iterdir()), [])
+
+    def test_limit_is_validated_persisted_and_enforced(self):
+        def set_limit(value):
+            c = http.client.HTTPConnection(*self.server.server_address)
+            c.request('POST', '/api/files/limit', json.dumps({'maxUploadMiB': value}), {'Content-Type': 'application/json'})
+            r = c.getresponse(); status = r.status; r.read(); c.close(); return status
+        self.assertEqual(set_limit(0), 400)
+        self.assertEqual(set_limit(1025), 400)
+        self.assertEqual(set_limit(True), 400)
+        self.assertEqual(set_limit(1), 200)
+        self.assertEqual(m.current_upload_limit(), 1024 * 1024)
+        c = http.client.HTTPConnection(*self.server.server_address)
+        c.request('POST', '/api/files/upload', headers={'Content-Type': 'application/octet-stream', 'X-File-Name': 'oversize', 'Content-Length': str(1024 * 1024 + 1)})
+        response = c.getresponse(); self.assertEqual(response.status, 413); response.read(); c.close()
+        self.assertEqual(set_limit(2), 200)
+        self.assertEqual(self.upload('accepted', b'x' * (1024 * 1024 + 1))[0], 201)
 
     def test_interrupted_body_is_removed(self):
         with socket.create_connection(self.server.server_address) as c:

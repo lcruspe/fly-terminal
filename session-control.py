@@ -35,7 +35,7 @@ SESSION_CLEANUP_INTERVAL_SECONDS = max(60, int(os.environ.get("FLY_TERMINAL_SESS
 SESSION_PREFIX = "fly-terminal-"
 CODEX_ANSWER_END_RE = re.compile(r"^\s*─+\s+Worked for\b")
 CODEX_ANSWER_START_RE = re.compile(r"^\s*─{8,}\s*$")
-MAX_UPLOAD_BYTES = int(os.environ.get("FLY_TERMINAL_MAX_UPLOAD_BYTES", str(25 * 1024 * 1024)))
+MAX_UPLOAD_BYTES = int(os.environ.get("FLY_TERMINAL_MAX_UPLOAD_BYTES", str(100 * 1024 * 1024)))
 MAX_LAST_ANSWER_CHARS = int(os.environ.get("FLY_TERMINAL_LAST_ANSWER_MAX_CHARS", str(1024 * 1024)))
 UPLOAD_NAME_RE = re.compile(r"[^A-Za-z0-9._ -]+")
 DOCUMENTS_DIR = Path(os.environ.get("FLY_TERMINAL_DOCUMENTS_DIR", str(Path.home() / "Documents"))).expanduser()
@@ -69,6 +69,8 @@ UI_PREFERENCES_FILE = Path(os.environ.get(
     str(Path.home() / ".local/share/fly-terminal/ui-preferences.json"),
 )).expanduser()
 UI_PREFERENCES_LOCK = threading.Lock()
+UPLOAD_LIMIT_FILE = Path(os.environ.get("FLY_TERMINAL_UPLOAD_LIMIT_FILE", str(Path.home() / ".local/share/fly-terminal/upload-limit.json"))).expanduser()
+UPLOAD_LIMIT_LOCK = threading.Lock()
 DISPLAY_WAKE_LOCK = threading.Lock()
 DISPLAY_WAKE_LAST = 0.0
 DISPLAY_RESOLUTION_LOCK = threading.Lock()
@@ -2278,6 +2280,25 @@ def write_ui_preferences(preferences):
 
 
 
+def current_upload_limit():
+    with UPLOAD_LIMIT_LOCK:
+        try:
+            value = json.loads(UPLOAD_LIMIT_FILE.read_text(encoding="utf-8"))["maxUploadMiB"]
+            if type(value) is int and 1 <= value <= 1024:
+                return value * 1024 * 1024
+        except (OSError, ValueError, KeyError, TypeError):
+            pass
+    return MAX_UPLOAD_BYTES
+
+
+def write_upload_limit(value):
+    with UPLOAD_LIMIT_LOCK:
+        UPLOAD_LIMIT_FILE.parent.mkdir(parents=True, exist_ok=True)
+        temporary = UPLOAD_LIMIT_FILE.with_name(UPLOAD_LIMIT_FILE.name + ".tmp")
+        temporary.write_text(json.dumps({"maxUploadMiB": value}) + "\n", encoding="utf-8")
+        os.replace(temporary, UPLOAD_LIMIT_FILE)
+
+
 # The gateway runs on a separate HTTPS origin. Probe services on loopback here,
 # rather than trying to read cross-origin 8443/10000 responses in the browser.
 GATEWAY_PROBE_TIMEOUT_SECONDS = 1.5
@@ -2563,6 +2584,8 @@ class SessionControlHandler(BaseHTTPRequestHandler):
     def do_POST(self):
         if self.path == "/api/ui/preferences":
             self._handle_ui_preferences()
+        elif self.path == "/api/files/limit":
+            self._handle_upload_limit()
         elif self.path == "/api/session/terminate":
             self._handle_terminate()
         elif self.path == "/api/session/info":
@@ -2695,6 +2718,19 @@ class SessionControlHandler(BaseHTTPRequestHandler):
             return
 
         send_json(self, 200, {"ok": True, **preferences})
+
+    def _handle_upload_limit(self):
+        payload, error = self._read_json_body(4096)
+        value = payload.get("maxUploadMiB") if isinstance(payload, dict) else None
+        if error or type(value) is not int or not 1 <= value <= 1024:
+            send_json(self, 400, {"ok": False, "message": "Укажите целое число от 1 до 1024 МиБ."})
+            return
+        try:
+            write_upload_limit(value)
+        except OSError:
+            send_json(self, 500, {"ok": False, "message": "Не удалось сохранить лимит."})
+            return
+        send_json(self, 200, {"ok": True, "maxUploadBytes": value * 1024 * 1024})
 
     def _handle_info(self):
         payload, error = self._read_json_body()
@@ -2880,7 +2916,7 @@ class SessionControlHandler(BaseHTTPRequestHandler):
             {
                 "ok": True,
                 "directory": "Documents",
-                "maxUploadBytes": MAX_UPLOAD_BYTES,
+                "maxUploadBytes": current_upload_limit(),
                 "files": files,
             },
         )
@@ -2915,6 +2951,7 @@ class SessionControlHandler(BaseHTTPRequestHandler):
         send_json(self, 200 if response.get("ok") else 500, response)
 
     def _handle_document_upload(self):
+        upload_limit = current_upload_limit()
         binary = self.headers.get("Content-Type", "").split(";", 1)[0].strip() == "application/octet-stream"
         if binary:
             file_name = normalize_document_file_name(unquote(self.headers.get("X-File-Name", "")))
@@ -2926,12 +2963,12 @@ class SessionControlHandler(BaseHTTPRequestHandler):
                 self.close_connection = True
                 send_json(self, 400, {"ok": False, "error": "file_request_invalid"})
                 return
-            if content_length > MAX_UPLOAD_BYTES:
+            if content_length > upload_limit:
                 self.close_connection = True
                 send_json(self, 413, {"ok": False, "error": "file_too_large"})
                 return
         else:
-            max_body = int(MAX_UPLOAD_BYTES * 1.4) + 65536
+            max_body = int(upload_limit * 1.4) + 65536
             payload, error = self._read_json_body(max_body)
             if error:
                 status = 413 if error == "payload_too_large" else 400
@@ -2952,7 +2989,7 @@ class SessionControlHandler(BaseHTTPRequestHandler):
             except (ValueError, TypeError):
                 send_json(self, 400, {"ok": False, "error": "file_data_invalid"})
                 return
-            if len(content) > MAX_UPLOAD_BYTES:
+            if len(content) > upload_limit:
                 send_json(self, 413, {"ok": False, "error": "file_too_large"})
                 return
 
@@ -3132,7 +3169,8 @@ class SessionControlHandler(BaseHTTPRequestHandler):
                 process.stderr.close()
 
     def _handle_upload_image(self):
-        max_body = int(MAX_UPLOAD_BYTES * 1.4) + 4096
+        upload_limit = current_upload_limit()
+        max_body = int(upload_limit * 1.4) + 4096
         payload, error = self._read_json_body(max_body)
         if error:
             status = 413 if error == "payload_too_large" else 400
@@ -3159,7 +3197,7 @@ class SessionControlHandler(BaseHTTPRequestHandler):
         if not content:
             send_json(self, 400, {"ok": False, "error": "empty_image"})
             return
-        if len(content) > MAX_UPLOAD_BYTES:
+        if len(content) > upload_limit:
             send_json(self, 413, {"ok": False, "error": "image_too_large"})
             return
 

@@ -2554,6 +2554,8 @@
                     <input type="file" id="documentsUploadInput" multiple hidden />
                     <button type="button" id="documentsDropZone" class="file-drop-zone"><strong>Перетащите файлы сюда</strong><span>или нажмите, чтобы выбрать на клиенте</span><small id="documentsUploadLimit">Загрузка в Documents сервера</small></button>
                     <div id="documentsTransferQueue" class="file-transfer-queue" aria-live="polite"></div>
+                    <div class="settings-row"><label for="uploadLimitMiB">Лимит на файл, МиБ</label><input id="uploadLimitMiB" type="number" min="1" max="1024" step="1" inputmode="numeric" /><button type="button" id="saveUploadLimit">Сохранить</button></div>
+                    <div class="settings-action-status" id="uploadLimitStatus" role="status" aria-live="polite"></div>
                     <div class="file-tools-actions"><button type="button" id="documentsUploadBtn">Выбрать файлы</button><button type="button" id="documentsRefreshBtn">Обновить</button></div>
                     <div class="settings-action-status" id="documentsStatus" role="status"></div>
                     <div class="file-tools-actions"><select id="browserDownloadFolder" aria-label="Папка файлов фоллбэк браузера"><option value="/config/Documents">Chromium · Documents</option><option value="/config/Downloads">Chromium · Downloads</option></select><input type="search" id="documentsSearch" placeholder="Поиск файлов" aria-label="Поиск файлов сервера" /></div>
@@ -5080,9 +5082,10 @@
       if (announce) setDocumentsStatus("warn", "Обновляю список файлов...");
       try {
         const folder = document.getElementById("browserDownloadFolder").value;
-        if (!documentsMaxUploadBytes) {
+        {
           const limits = await localApiFetch("/api/files/list", { cache: "no-store" }).then(response => response.json());
           documentsMaxUploadBytes = Number(limits.maxUploadBytes) || null;
+          if (documentsMaxUploadBytes) document.getElementById("uploadLimitMiB").value = documentsMaxUploadBytes / (1024 * 1024);
         }
         const response = await localApiFetch(`/api/container/files/list?path=${encodeURIComponent(folder)}`, { cache: "no-store" });
         const payload = await response.json().catch(() => ({}));
@@ -7144,6 +7147,30 @@
       renderDocumentFiles(serverDocumentFiles.filter(file => file.name.toLocaleLowerCase().includes(query)));
     }
     document.getElementById("documentsSearch").oninput = filterDocumentFiles;
+    document.getElementById("saveUploadLimit").onclick = async event => {
+      const input = document.getElementById("uploadLimitMiB");
+      const status = document.getElementById("uploadLimitStatus");
+      const value = Number(input.value);
+      if (!input.value || !Number.isInteger(value) || value < 1 || value > 1024) {
+        status.textContent = "Укажите целое число от 1 до 1024 МиБ.";
+        status.className = "settings-action-status danger";
+        return;
+      }
+      event.currentTarget.disabled = true;
+      status.textContent = "Сохраняю…";
+      try {
+        const response = await localApiFetch("/api/files/limit", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ maxUploadMiB: value }) });
+        const result = await response.json();
+        if (!response.ok || !result.ok) throw new Error(result.message || "Не удалось сохранить лимит.");
+        documentsMaxUploadBytes = result.maxUploadBytes;
+        document.getElementById("documentsUploadLimit").textContent = `До ${formatFileBytes(documentsMaxUploadBytes)} на файл · Documents сервера`;
+        status.className = "settings-action-status ok";
+        status.textContent = "Лимит сохранён.";
+      } catch (error) {
+        status.className = "settings-action-status danger";
+        status.textContent = error.message || "Не удалось сохранить лимит.";
+      } finally { event.currentTarget.disabled = false; }
+    };
     const dropZone = document.getElementById("documentsDropZone");
     dropZone.onclick = () => documentsUploadInput.click();
     if (documentsUploadBtn) documentsUploadBtn.onclick = () => documentsUploadInput.click();
