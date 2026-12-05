@@ -268,3 +268,22 @@ zero grain produces an untextured, truly pure background. Light/dark toggles
 between the two palettes and their selection persists on reload, including
 the first-paint theme-color. Four swatches per group fit normal phone widths;
 two columns are used on very narrow screens. No server changes are needed.
+
+
+### Installed Gateway touch app (2026-12-05)
+
+The admin catalogue detects iOS Home Screen standalone mode early (including
+the standalone display-mode fallback on touch devices). Only in this mode,
+the viewport disables page zoom; WebKit multi-touch/gesture cancellation is
+limited to the catalogue, and one-finger scrolling remains available. App
+controls suppress native link previews/text selection and use an active-state
+response. Root overscroll is disabled, with safe-area padding on all four
+sides and inset-aware menus/dialogs in portrait and landscape. The existing
+theme-color and page background follow the selected palette; iOS determines
+the system status-bar glyph color. Menus animate briefly unless reduced motion
+is requested. No automatic reload is performed when the app returns to the
+foreground: existing view/theme settings and scroll remain in place, CPU
+sampling resumes, and service status refreshes immediately without overlapping
+status polls. The catalogue skips status polling while hidden in standalone
+mode. Safari, restricted Sprut.Hub, and remote desktop gesture handlers are
+not changed. No service worker or authenticated offline cache is introduced.

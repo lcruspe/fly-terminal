@@ -60,8 +60,11 @@
       if (!panel.matches(":popover-open")) return;
       const rect = trigger.getBoundingClientRect();
       const width = panel.offsetWidth, height = panel.offsetHeight;
-      panel.style.left = Math.max(8, Math.min(rect.right - width, window.innerWidth - width - 8)) + "px";
-      panel.style.top = Math.max(8, Math.min(rect.bottom + 6, window.innerHeight - height - 8)) + "px";
+      const root = document.documentElement;
+      const safe = root?.dataset.gatewayApp === "standalone" ? window.getComputedStyle(root) : null;
+      const inset = side => parseFloat(safe?.getPropertyValue("--gateway-inset-" + side)) || 0;
+      panel.style.left = Math.max(8 + inset("left"), Math.min(rect.right - width, window.innerWidth - width - 8 - inset("right"))) + "px";
+      panel.style.top = Math.max(8 + inset("top"), Math.min(rect.bottom + 6, window.innerHeight - height - 8 - inset("bottom"))) + "px";
     }
     panel.addEventListener("toggle", position);
     window.addEventListener("resize", position);

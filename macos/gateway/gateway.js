@@ -40,6 +40,20 @@
   const styleStorageKey = "fly-gateway-style-v1";
   const styleToggle = dashboard.querySelector("#gatewayStyleToggle");
   const root = document.documentElement;
+  const standalone = root.dataset.gatewayApp === "standalone";
+  if (standalone) {
+    // WebKit can ignore viewport zoom limits; cancel only multi-touch zoom,
+    // leaving normal one-finger scrolling and native form controls intact.
+    const cancelZoom = event => { if (event.cancelable) event.preventDefault(); };
+    ["gesturestart", "gesturechange", "gestureend"].forEach(type =>
+      dashboard.addEventListener(type, cancelZoom, { passive: false }));
+    ["touchstart", "touchmove"].forEach(type => dashboard.addEventListener(type, event => {
+      if (event.touches.length > 1) cancelZoom(event);
+    }, { passive: false }));
+    dashboard.addEventListener("contextmenu", event => {
+      if (event.target.closest?.("button, a")) event.preventDefault();
+    });
+  }
   const lcdStorageKey = "fly-gateway-lcd-v1";
   const grainStorageKey = "fly-gateway-lcd-grain-v1";
   const lcdPresets = {
@@ -537,12 +551,16 @@
         const anchor = trigger.getBoundingClientRect();
         const gap = 8;
         const height = panel.offsetHeight;
-        const below = window.innerHeight - anchor.bottom - gap;
-        const top = below >= height || below >= anchor.top - gap
-          ? Math.min(anchor.bottom + gap, window.innerHeight - height - gap)
+        const safe = standalone ? window.getComputedStyle(root) : null;
+        const inset = side => parseFloat(safe?.getPropertyValue("--gateway-inset-" + side)) || 0;
+        const minTop = inset("top") + gap, maxBottom = window.innerHeight - inset("bottom") - gap;
+        const minLeft = inset("left") + gap, maxRight = window.innerWidth - inset("right") - gap;
+        const below = maxBottom - anchor.bottom;
+        const top = below >= height || below >= anchor.top - minTop
+          ? Math.min(anchor.bottom + gap, maxBottom - height)
           : anchor.top - height - gap;
-        panel.style.top = `${Math.max(gap, top)}px`;
-        panel.style.left = `${Math.max(gap, Math.min(anchor.right - panel.offsetWidth, window.innerWidth - panel.offsetWidth - gap))}px`;
+        panel.style.top = `${Math.max(minTop, top)}px`;
+        panel.style.left = `${Math.max(minLeft, Math.min(anchor.right - panel.offsetWidth, maxRight - panel.offsetWidth))}px`;
         panel.dataset.positioned = "true";
         panel.scrollTop = 0;
         panel.querySelector("a, button:not(:disabled)")?.focus({preventScroll: true});
@@ -708,10 +726,13 @@
       indicator("networkmap", response.ok && data.ok === true ? "up" : "down");
     } catch { indicator("networkmap", "down"); }
   }
+  let polling = false;
   async function poll() {
+    if (standalone && (document.hidden || polling)) return;
     pollNetworkMap();
     loadPreferences();
     if (pending) return;
+    polling = true;
     try {
       await refresh();
       if (message.textContent === "Управление недоступно. Ссылки на сервисы продолжают работать.") message.textContent = "";
@@ -721,7 +742,11 @@
       enableControls();
       indicators.forEach((_, key) => { if (key !== "networkmap") indicator(key, "unknown"); });
       if (!message.textContent) message.textContent = "Управление недоступно. Ссылки на сервисы продолжают работать.";
-    }
+    } finally { polling = false; }
+  }
+  if (standalone) {
+    document.addEventListener("visibilitychange", () => { if (!document.hidden) poll(); });
+    window.addEventListener("pageshow", event => { if (event.persisted) poll(); });
   }
   window.addEventListener("focus", loadPreferences);
   poll();
