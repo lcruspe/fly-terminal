@@ -396,6 +396,11 @@ patch_selkies_input() {
   docker cp "$script_src" "${FLY_BROWSER_CONTAINER_NAME}:/tmp/patch_selkies_xtest.py" 2>/dev/null || true
   if docker exec -u root "${FLY_BROWSER_CONTAINER_NAME}" python3 /tmp/patch_selkies_xtest.py 2>&1; then
     echo "selkies input: optimized handler ready"
+    # Clipboard shares the ordered input worker and must be installed after it.
+    docker cp "${SCRIPT_DIR}/../tools/patch_selkies_clipboard.py" "${FLY_BROWSER_CONTAINER_NAME}:/tmp/patch_selkies_clipboard.py"
+    docker cp "${SCRIPT_DIR}/../tools/selkies_clipboard.js" "${FLY_BROWSER_CONTAINER_NAME}:/tmp/selkies_clipboard.js"
+    docker cp "${SCRIPT_DIR}/../tools/selkies_clipboard_protocol.py" "${FLY_BROWSER_CONTAINER_NAME}:/tmp/selkies_clipboard_protocol.py"
+    docker exec -u root "${FLY_BROWSER_CONTAINER_NAME}" python3 /tmp/patch_selkies_clipboard.py
     # Restart svc-selkies to reload the patched module
     if docker exec "${FLY_BROWSER_CONTAINER_NAME}" test -d /run/service/svc-selkies 2>/dev/null; then
       docker exec -u root "${FLY_BROWSER_CONTAINER_NAME}" s6-svc -r /run/service/svc-selkies 2>/dev/null || true
