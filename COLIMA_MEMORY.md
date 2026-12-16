@@ -126,3 +126,7 @@ VZ не гарантирует возврат страниц Linux в общее
 - Диагностика без действий: \`/opt/homebrew/bin/python3 macos/colima-krunkit/idle-watchdog.py --probe\`. Журнал с ротацией (1 MB x 3) и состояние: \`~/Library/Application Support/FlyTerminal/colima-watchdog/\`. Временно отключить: \`launchctl bootout gui/$(id -u)/com.fly-terminal.colima-idle-watchdog\`. Для постоянного отключения также удалить только соответствующий plist из ~/Library/LaunchAgents. Не отключать основной Colima LaunchAgent.
 
 Проверки: автоматизированные тесты политики в \`tests/test_colima_idle_watchdog.py\`; при установке проверяется реальный probe. Контрольное окно восстановления production не проводится принудительно: первый автоматический цикл должен начаться только после накопления порогов и выполнения предохранителей.
+
+### Fallback dashboard после рестарта контейнера
+
+Рестарт браузера или Colima может запустить LSIO `init-nginx`, который пересоздаёт web root Selkies. Не считать запущенный контейнер доказательством сохранения клиентских функций. Восстановление адаптивного потока, WebSocket prefix, clipboard и downloads выполняет `/custom-cont-init.d/90-fly-downloads` из постоянных для данного контейнера источников `/opt/fly-terminal-selkies` и `/opt/fly-terminal-downloads`. При пересоздании контейнера их устанавливает `macos/launch-browser.sh`. Проверка после восстановления: HTML через `http://127.0.0.1:7690/` содержит `fly-terminal-fallback-auto-v1`, `fly-clipboard.js`, `fly-downloads.js`; boot log — `/tmp/fly-downloads-boot.log`. См. раздел Fallback в README.

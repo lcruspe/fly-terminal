@@ -155,7 +155,7 @@ def main():
     html = index.read_text()
     import re
     html = re.sub(r'<script src="\./fly-clipboard\.js(?:\?v=[^"]*)?"></script>', '', html)
-    html = re.sub(r'(\./assets/' + re.escape(bundle.name) + r')(?:\?fly_clipboard=[^"]*)?', r'\1?fly_clipboard=' + digest, html)
+    html = re.sub(r'(\./assets/' + re.escape(bundle.name) + r')(?:\?[^"]*)?', r'\1?fly_clipboard=' + digest, html)
     html = once(html, '<script type="module" crossorigin', f'<script src="./fly-clipboard.js?v={digest}"></script><script type="module" crossorigin')
     paths[base / "fly_clipboard_protocol.py"] = Path(__file__).with_name("selkies_clipboard_protocol.py").read_text()
     paths[web / "fly-clipboard.js"] = js

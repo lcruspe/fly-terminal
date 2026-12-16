@@ -4,7 +4,7 @@
   let enabled = localStorage.getItem(key) !== 'colima', claim = true, busy = false;
   const seen = new Set();
   const retry = document.createElement('div');
-  retry.style.cssText = 'position:fixed;right:12px;bottom:47px;z-index:2147483647;max-width:min(320px,90vw);display:none;background:#20242b;color:white;padding:8px;border-radius:9px;font:12px system-ui;overflow-wrap:anywhere';
+  retry.style.cssText = 'position:fixed;left:max(12px,env(safe-area-inset-left));bottom:calc(47px + env(safe-area-inset-bottom));z-index:2147483647;max-width:min(320px,90vw);display:none;background:#20242b;color:white;padding:8px;border-radius:9px;font:12px system-ui;overflow-wrap:anywhere';
   function downloadLink(d) {
     const a = document.createElement('a');
     a.href = './fly-downloads/file/' + encodeURIComponent(d.token);
@@ -13,10 +13,23 @@
   }
   const button = document.createElement('button');
   button.type = 'button';
-  button.style.cssText = 'position:fixed;right:12px;bottom:12px;z-index:2147483647;border:1px solid #667085;border-radius:9px;background:#20242b;color:#fff;padding:7px 11px;font:12px system-ui;cursor:pointer;opacity:.88';
+  button.style.cssText = 'position:fixed;left:max(12px,env(safe-area-inset-left));bottom:calc(12px + env(safe-area-inset-bottom));z-index:2147483647;border:1px solid #667085;border-radius:9px;background:#20242b;color:#fff;padding:7px 11px;font:12px system-ui;cursor:pointer;opacity:.88';
+  button.id = 'fly-fallback-download-mode';
+  const float = window.flyFallbackControls;
+  if (float) button.style.cssText = float.css+';left:max(8px,env(safe-area-inset-left));bottom:max(8px,env(safe-area-inset-bottom))';
+  function positionRetry(r) {
+    retry.style.left = Math.max(8, Math.min(r.left, window.innerWidth - Math.min(320, window.innerWidth * .9) - 8))+'px';
+    if(r.top > window.innerHeight / 2) {
+      retry.style.top='auto'; retry.style.bottom=Math.max(8,window.innerHeight-r.top+5)+'px';
+    } else {
+      retry.style.bottom='auto'; retry.style.top=(r.bottom+5)+'px';
+    }
+  }
   function render(ready = true) {
-    button.textContent = !ready ? '⇩ Недоступно' : enabled ? '⇩ Клиент' : '⇩ Colima';
-    button.title = 'Место сохранения загрузок: нажмите для переключения';
+    button.textContent = float ? (!ready ? '↓ !' : enabled ? '↓' : '↓ ·') :
+      (!ready ? '⇩ Недоступно' : enabled ? '⇩ Клиент' : '⇩ Colima');
+    button.title = 'Загрузки: ' + (!ready ? 'сервис недоступен. ' : enabled ? 'на это устройство. ' : 'в Colima. ') +
+      'Нажмите для переключения.' + (float ? ' Перетащите, чтобы переместить.' : '');
     button.setAttribute('aria-label', button.title);
   }
   function poll() {
@@ -52,17 +65,22 @@
       }
     }).catch(() => {claim = claim || wantsClaim; render(false);}).finally(() => {busy = false;});
   }
-  button.addEventListener('click', e => {
+  function toggle(e) {
     e.stopPropagation();
     enabled = !enabled;
     localStorage.setItem(key, enabled ? 'client' : 'colima');
     claim = true;
     render();
     poll();
-  });
+  }
+  if (!float) button.addEventListener('click',toggle);
   for (const type of ['pointerdown','keydown','focus']) window.addEventListener(type, () => {claim = true; poll();}, true);
   window.addEventListener('storage', e => {if (e.key === key) {enabled = e.newValue !== 'colima';poll();}});
   document.addEventListener('visibilitychange', () => {if (!document.hidden) {claim = true;poll();}});
-  function start() {document.body.append(retry,button);render(false);poll();setInterval(poll, 800);}
+  function start() {
+    document.body.append(retry,button);
+    if(float) float.movable(button,'downloads',toggle,positionRetry);
+    render(false);poll();setInterval(poll,800);
+  }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start, {once:true}); else start();
 })();

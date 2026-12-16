@@ -48,109 +48,23 @@ wait_for_docker() {
   done
 }
 
-patch_selkies_performance_profile() {
-  local attempt
+install_selkies_auto() {
+  local tool_path="${SCRIPT_DIR}/../tools"
+  local dest=/opt/fly-terminal-selkies
+  local attempt file
   for attempt in {1..30}; do
-    if docker exec "${FLY_BROWSER_CONTAINER_NAME}" test -f /usr/share/selkies/web/index.html 2>/dev/null; then
-      break
-    fi
+    docker exec "${FLY_BROWSER_CONTAINER_NAME}" test -f /usr/share/selkies/web/index.html 2>/dev/null && break
     sleep 1
   done
-  docker exec "${FLY_BROWSER_CONTAINER_NAME}" test -f /usr/share/selkies/web/index.html || {
-    echo "WARNING: Selkies HTML not ready, performance profile was not applied." >&2
-    return 0
-  }
-  docker exec -i -u root "${FLY_BROWSER_CONTAINER_NAME}" python3 - <<'PY'
-from pathlib import Path
-
-path = Path("/usr/share/selkies/web/index.html")
-html = path.read_text()
-marker = "fly-terminal-performance-profile-v1"
-if marker in html:
-    raise SystemExit(0)
-
-target = '<script type="module" crossorigin src="./assets/'
-target_index = html.find(target)
-if target_index < 0:
-    raise SystemExit("Selkies module bundle tag not found")
-
-patch = '''<script id="fly-terminal-performance-profile-v1">
-(function () {
-  var localHosts = { "127.0.0.1": true, "localhost": true, "::1": true };
-  var isLocal = Boolean(localHosts[window.location.hostname]);
-  var storagePrefix = window.location.href
-    .split("#")[0]
-    .replace(/[^a-zA-Z0-9.-_]/g, "_");
-  var profile = isLocal ? {
-    framerate: "60",
-    h264_crf: "22",
-    useCssScaling: "false",
-    use_css_scaling: "false",
-    use_browser_cursors: "false"
-  } : {
-    framerate: "30",
-    h264_crf: "30",
-    useCssScaling: "true",
-    use_css_scaling: "true",
-    use_browser_cursors: "true"
-  };
-
-  profile.encoder = "x264enc";
-  profile.rate_control_mode = "crf";
-  profile.h264_fullcolor = "false";
-  profile.h264_streaming_mode = "false";
-  profile.scaleLocallyManual = "true";
-
-  Object.keys(profile).forEach(function (key) {
-    window.localStorage.setItem(storagePrefix + "_" + key, profile[key]);
-  });
-  window.__flyTerminalBrowserProfile = isLocal ? "quality" : "speed";
-})();
-</script>'''
-
-path.write_text(html[:target_index] + patch + html[target_index:])
-PY
-}
-
-patch_selkies_browser_prefix() {
-  local attempt
-  for attempt in {1..30}; do
-    if docker exec "${FLY_BROWSER_CONTAINER_NAME}" test -d /usr/share/selkies/web/assets 2>/dev/null; then
-      break
-    fi
-    sleep 1
+  docker exec "${FLY_BROWSER_CONTAINER_NAME}" test -f /usr/share/selkies/web/index.html || return 0
+  docker exec -u root "${FLY_BROWSER_CONTAINER_NAME}" mkdir -p "$dest"
+  for file in selkies_auto.js install_selkies_auto.py patch_selkies_clipboard.py selkies_clipboard.js selkies_clipboard_protocol.py; do
+    docker cp "${tool_path}/${file}" "${FLY_BROWSER_CONTAINER_NAME}:${dest}/${file}"
   done
-  docker exec "${FLY_BROWSER_CONTAINER_NAME}" test -d /usr/share/selkies/web/assets || {
-    echo "WARNING: Selkies assets not ready, browser prefix patch was not applied." >&2
+  docker exec -u root "${FLY_BROWSER_CONTAINER_NAME}" python3 "$dest/install_selkies_auto.py" /usr/share/selkies/web "$dest/selkies_auto.js" || {
+    echo "ERROR: Fallback Auto installation failed; continuing browser startup" >&2
     return 0
   }
-  docker exec -i -u root "${FLY_BROWSER_CONTAINER_NAME}" python3 - <<'PY'
-from pathlib import Path
-
-marker = "fly-terminal-browser-prefix-websocket-v1"
-old = 'f=window.location.pathname.endsWith("/")&&window.location.pathname.split("/")[1]||"webrtc",'
-new = (
-    'f=function(){var p=window.location.pathname;'
-    'var v=p.endsWith("/")&&p.split("/")[1]||"webrtc";'
-    'return v==="browser"?"websocket":v}(),'
-    f"/*{marker}*/"
-)
-replacement = "".join(new)
-patched = False
-already = False
-
-for path in Path("/usr/share/selkies/web/assets").glob("*.js"):
-    text = path.read_text()
-    if marker in text:
-        already = True
-        continue
-    if old in text:
-        path.write_text(text.replace(old, replacement, 1))
-        patched = True
-
-if not patched and not already:
-    raise SystemExit("Selkies browser prefix patch target not found")
-PY
 }
 
 patch_selkies_nginx_websocket_port() {
@@ -423,8 +337,7 @@ if docker ps --format '{{.Names}}' | grep -qx "${FLY_BROWSER_CONTAINER_NAME}"; t
   if container_has_required_settings; then
     ensure_container_restart_policy
     patch_kasmvnc_html
-    patch_selkies_performance_profile
-    patch_selkies_browser_prefix
+    install_selkies_auto
     patch_selkies_nginx_websocket_port
     patch_selkies_input
     ensure_linuxserver_download_directory
@@ -461,6 +374,7 @@ case "${FLY_BROWSER_IMAGE}" in
       -e "SELKIES_AUDIO_ENABLED=false|locked" \
       -e "SELKIES_MICROPHONE_ENABLED=false|locked" \
       -e "SELKIES_USE_BROWSER_CURSORS=true" \
+      -e "SELKIES_ENABLE_RATE_CONTROL=true" \
       -e "CHROME_CLI=${FLY_BROWSER_CHROME_CLI}" \
       -v "${FLY_BROWSER_PROFILE_VOLUME}:/config" \
       "${FLY_BROWSER_IMAGE}" >/dev/null
@@ -481,8 +395,7 @@ case "${FLY_BROWSER_IMAGE}" in
 esac
 
 patch_kasmvnc_html
-patch_selkies_performance_profile
-patch_selkies_browser_prefix
+install_selkies_auto
 patch_selkies_nginx_websocket_port
 patch_selkies_input
 ensure_linuxserver_download_directory
