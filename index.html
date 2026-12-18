@@ -349,6 +349,10 @@
       font-size: 11px;
     }
 
+    .brand span:empty {
+      display: none;
+    }
+
     .session-meta {
       display: flex;
       flex-shrink: 0;
@@ -2410,7 +2414,7 @@
         <div class="toolbar-primary">
           <div class="brand">
             <strong>Fly Terminal</strong>
-            <span id="status">Browser-first терминал без локального SSH-клиента</span>
+            <span id="status"></span>
           </div>
           <div class="session-meta" aria-label="Terminal session details">
             <span class="badge badge-neutral" id="sessionState">Подключение</span>
@@ -3498,8 +3502,7 @@
       if (statusResetTimer) clearTimeout(statusResetTimer);
       if (duration > 0) {
         statusResetTimer = setTimeout(() => {
-          const theme = themes[preferences.theme];
-          status.textContent = `${theme.label}, ${preferences.fontSize}px. ${tabs.length} сессий.`;
+          status.textContent = "";
         }, duration);
       }
     }
