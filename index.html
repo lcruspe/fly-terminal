@@ -2347,6 +2347,73 @@
       .session-meta .badge { font-size: 9px; padding-inline: 3px; }
     }
 
+    /* User controlled mobile layout for desktop pointers and wide windows. */
+    body.mobile-mode { background: var(--terminal-shell); }
+    body.mobile-mode .shell {
+      width: 100%; height: 100dvh; max-height: 100dvh; min-height: 0;
+      padding: 0; gap: 0; overflow: hidden; background: var(--terminal-shell);
+    }
+    body.mobile-mode .terminal-container {
+      min-width: 0; min-height: 0; flex: 1 1 0; gap: 1px; background: var(--terminal-edge);
+    }
+    body.mobile-mode .terminal-frame-wrapper {
+      min-width: 0; min-height: 0; border: 0; border-radius: 0; box-shadow: none;
+    }
+    body.mobile-mode .terminal-topbar {
+      box-sizing: border-box; height: 44px; min-height: 44px; padding: 0 12px;
+      gap: 4px; box-shadow: inset 0 -1px 0 var(--terminal-edge); backdrop-filter: none;
+    }
+    body.mobile-mode .terminal-heading { min-width: 0; overflow: hidden; }
+    body.mobile-mode .terminal-heading strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    body.mobile-mode .terminal-heading span { display: none; }
+    body.mobile-mode .terminal-actions { gap: 0; }
+    body.mobile-mode .frame-control,
+    body.mobile-mode .frame-view-mode-btn {
+      box-sizing: border-box; width: 44px; min-width: 44px; height: 44px; min-height: 44px;
+      padding: 0; border: 0; border-radius: 0; box-shadow: none; background: transparent;
+    }
+    body.mobile-mode .bottom-panel {
+      position: relative; display: flex; flex: 0 0 auto; flex-direction: column;
+      width: 100%; min-width: 0; gap: 0; border-top: 0; background: var(--panel-solid);
+      box-shadow: inset 0 1px 0 var(--border);
+    }
+    body.mobile-mode .tab-bar {
+      box-sizing: border-box; height: 44px; min-height: 44px; max-height: 44px; flex: 0 0 44px;
+      padding: 0 2px; gap: 2px; border: 0; border-radius: 0; background: transparent;
+      box-shadow: inset 0 -1px 0 var(--border); backdrop-filter: none;
+    }
+    body.mobile-mode .tab {
+      box-sizing: border-box; height: 44px; min-height: 44px; padding: 0 8px; gap: 2px;
+      border: 0; border-bottom: 2px solid transparent; border-radius: 0; background: transparent;
+    }
+    body.mobile-mode .tab.active { border-bottom-color: var(--accent); background: var(--control); }
+    body.mobile-mode .tab .tab-close { opacity: 1; pointer-events: auto; }
+    body.mobile-mode .tab.new-tab-btn { width: 44px; min-width: 44px; height: 44px; min-height: 44px; padding: 0; }
+    body.mobile-mode .toolbar {
+      box-sizing: border-box; width: 100%; height: 48px; min-height: 48px; padding: 0 2px;
+      flex-direction: row; flex-wrap: nowrap; gap: 0; border: 0; border-radius: 0;
+      background: transparent; box-shadow: none; backdrop-filter: none;
+    }
+    body.mobile-mode .toolbar-primary { display: none; }
+    body.mobile-mode .controls { flex: 1 1 auto; flex-wrap: nowrap; justify-content: flex-end; gap: 0; }
+    body.mobile-mode #toolbarControls > .control-group > button,
+    body.mobile-mode #toolbarControls > .control-group > a.button,
+    body.mobile-mode #toolbarControls > details > summary.button,
+    body.mobile-mode #toolbarControls #overflowMenu > summary.button,
+    body.mobile-mode #toolbarControls button.toolbar-icon-only,
+    body.mobile-mode #toolbarControls a.button.toolbar-icon-only,
+    body.mobile-mode #toolbarControls details.toolbar-icon-only > summary.button {
+      box-sizing: border-box; flex: 0 0 44px; width: 44px; min-width: 44px;
+      height: 44px; min-height: 44px; padding: 0; justify-content: center;
+      border: 0; border-radius: 0; background: transparent; box-shadow: none;
+    }
+    body.mobile-mode #toolbarControls #togglePanel .button-label,
+    body.mobile-mode #toolbarControls #openKeyboard .toolbar-action-label { display: none; }
+    body.mobile-mode .bottom-panel.collapsed {
+      position: fixed; right: 8px; bottom: 8px; width: auto; max-width: calc(100% - 16px);
+      border: 0; background: transparent; z-index: 1000;
+    }
+
     /* Layout presets for Split Mode */
     .layout-presets-wrapper {
       display: inline-flex;
@@ -3198,6 +3265,16 @@
     // UI Elements
     const tabBar = document.getElementById("tabBar");
     const terminalContainer = document.getElementById("terminalContainer");
+    let mobileModeEnabled = (() => {
+      try { return localStorage.getItem("flyTerminalMobileMode") === "1"; } catch (_) { return false; }
+    })();
+    terminalContainer.addEventListener("click", (event) => {
+      const button = event.target.closest(".mobile-mode-toggle");
+      if (!button) return;
+      event.preventDefault();
+      event.stopPropagation();
+      setMobileMode(!mobileModeEnabled);
+    });
     const status = document.getElementById("status");
     const sessionState = document.getElementById("sessionState");
     const fontSizeSelect = document.getElementById("fontSize");
@@ -3738,6 +3815,27 @@
       return expanded
         ? '<svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M6 2v4H2"/><path d="M10 2v4h4"/><path d="M6 14v-4H2"/><path d="M10 14v-4h4"/></svg>'
         : '<svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M6 2H2v4"/><path d="M10 2h4v4"/><path d="M6 14H2v-4"/><path d="M10 14h4v-4"/></svg>';
+    }
+
+    function mobileModeToggleMarkup() {
+      const title = mobileModeEnabled ? "Выключить мобильную версию" : "Включить мобильную версию";
+      return `<button type="button" class="frame-control mobile-mode-toggle${mobileModeEnabled ? " active" : ""}" title="${title}" aria-label="${title}" aria-pressed="${mobileModeEnabled}">
+        <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="1.5" width="8" height="13" rx="1.5"/><path d="M7 12.5h2"/></svg>
+      </button>`;
+    }
+
+    function setMobileMode(enabled) {
+      mobileModeEnabled = Boolean(enabled);
+      document.body.classList.toggle("mobile-mode", mobileModeEnabled);
+      try { localStorage.setItem("flyTerminalMobileMode", mobileModeEnabled ? "1" : "0"); } catch (_) {}
+      document.querySelectorAll(".mobile-mode-toggle").forEach((button) => {
+        const title = mobileModeEnabled ? "Выключить мобильную версию" : "Включить мобильную версию";
+        button.classList.toggle("active", mobileModeEnabled);
+        button.title = title;
+        button.setAttribute("aria-label", title);
+        button.setAttribute("aria-pressed", String(mobileModeEnabled));
+      });
+      window.dispatchEvent(new Event("resize"));
     }
 
     function updateFullscreenButtons() {
@@ -6105,6 +6203,7 @@
             <span class="tab-subtext">${sId.slice(0, 8)}...</span>
           </div>
           <div class="terminal-actions">
+            ${mobileModeToggleMarkup()}
             <button type="button" class="frame-control frame-fullscreen-btn" title="На весь экран" aria-label="На весь экран" aria-pressed="false">
               ${fullscreenIcon(false)}
             </button>
@@ -6195,6 +6294,7 @@
             <span class="tab-subtext">${displaySubtext}</span>
           </div>
           <div class="terminal-actions">
+            ${mobileModeToggleMarkup()}
             ${canSwitchBackend ? `<button type="button" class="frame-control browser-backend-toggle" title="Переключить backend браузера" aria-label="Переключить backend браузера">
               <svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M3 5h8l-2-2M13 11H5l2 2"/><path d="M11 3l2 2-2 2M5 9l-2 2 2 2"/></svg>
             </button>` : ""}
@@ -6286,6 +6386,7 @@
             <span class="tab-subtext">${displaySubtext}</span>
           </div>
           <div class="terminal-actions">
+            ${mobileModeToggleMarkup()}
             <a class="frame-control" href="${desktopUrl}" target="_blank" rel="noreferrer noopener" title="Открыть в отдельной вкладке" aria-label="Открыть в отдельной вкладке" style="text-decoration:none;">
               <svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M6 10l8-8M9 2h5v5M6 4H3a1 1 0 0 0-1 1v8a1 1 0 0 0 1 1h8a1 1 0 0 0 1-1v-3"/></svg>
             </a>
@@ -7373,6 +7474,7 @@
       }
     }
 
+    setMobileMode(mobileModeEnabled);
     initializeApp();
     setInterval(updateTabLabels, 10000);
 
