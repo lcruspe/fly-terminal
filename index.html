@@ -349,8 +349,17 @@
       font-size: 11px;
     }
 
-    .brand span:empty {
+    .toolbar-status:empty {
       display: none;
+    }
+
+    .toolbar-status {
+      color: var(--muted);
+      font-size: 11px;
+      min-width: 0;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
     }
 
     .session-meta {
@@ -1953,9 +1962,7 @@
         min-height: 28px;
       }
 
-      .toolbar .brand { gap: 1px; }
-      .toolbar .brand strong { font-size: 13px; }
-      .toolbar .brand span { font-size: 11px; }
+      .toolbar-status { font-size: 11px; }
       .toolbar .badge { padding: 5px 7px; }
 
       .controls {
@@ -2221,7 +2228,7 @@
         border: 0;
       }
 
-      .toolbar-primary .brand { display: none; }
+      .toolbar-primary .toolbar-status { display: none; }
       .session-meta .badge {
         box-sizing: border-box;
         display: inline-flex;
@@ -2412,10 +2419,7 @@
       <nav class="tab-bar" id="tabBar"></nav>
       <section class="toolbar" id="toolbar" aria-label="Terminal settings">
         <div class="toolbar-primary">
-          <div class="brand">
-            <strong>Fly Terminal</strong>
-            <span id="status"></span>
-          </div>
+          <span class="toolbar-status" id="status"></span>
           <div class="session-meta" aria-label="Terminal session details">
             <span class="badge badge-neutral" id="sessionState">Подключение</span>
           </div>
