@@ -305,7 +305,7 @@
     }
 
     .bottom-panel.collapsed #togglePanel {
-      border-radius: 999px;
+      border-radius: 0;
       box-shadow: var(--shadow);
       padding: 10px 12px;
     }
@@ -315,7 +315,7 @@
       backdrop-filter: blur(20px);
       background: var(--panel);
       border: 1px solid var(--border);
-      border-radius: var(--panel-radius);
+      border-radius: 0;
       box-shadow: var(--shadow);
       display: flex;
       gap: 10px;
@@ -452,7 +452,7 @@
     }
 
     /* Tabs Bar */
-    .tab-bar {      display: flex;      gap: 4px;      align-items: center;      overflow-x: auto;      padding: 5px 8px;      scrollbar-width: none;      z-index: 20;      backdrop-filter: blur(20px);      background: var(--panel);      border: 1px solid var(--border);      border-radius: var(--panel-radius);      box-shadow: var(--shadow);    }
+    .tab-bar {      display: flex;      gap: 4px;      align-items: center;      overflow-x: auto;      padding: 5px 8px;      scrollbar-width: none;      z-index: 20;      backdrop-filter: blur(20px);      background: var(--panel);      border: 1px solid var(--border);      border-radius: 0;      box-shadow: var(--shadow);    }
     .tab-bar::-webkit-scrollbar { display: none; }
     .mode-split #tabBar { display: none; }
 
@@ -6503,6 +6503,7 @@
     function setSessionState(tone, message) {
       sessionState.className = `badge ${tone}`;
       sessionState.textContent = message;
+      sessionState.hidden = tone === "badge-ok" && message === "Готово";
     }
 
     function applyWindowTitle() {
