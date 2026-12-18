@@ -2386,7 +2386,11 @@
       box-sizing: border-box; height: 44px; min-height: 44px; padding: 0 8px; gap: 2px;
       border: 0; border-bottom: 2px solid transparent; border-radius: 0; background: transparent;
     }
-    body.mobile-mode .tab.active { border-bottom-color: var(--accent); background: var(--control); }
+    body.mobile-mode .tab.active {
+      border-bottom-color: var(--accent);
+      background: var(--accent);
+      color: var(--active-btn-ink);
+    }
     body.mobile-mode .tab .tab-close { opacity: 1; pointer-events: auto; }
     body.mobile-mode .tab.new-tab-btn { width: 44px; min-width: 44px; height: 44px; min-height: 44px; padding: 0; }
     body.mobile-mode .toolbar {
