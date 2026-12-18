@@ -50,8 +50,8 @@ func homeButtons(_ win: AXUIElement) -> [AXUIElement] {
 }
 func currentHome(_ win: AXUIElement) -> String {
     let buttons = homeButtons(win)
-    // AmneziaVPN 5.0.3 home screen: status, split-tunneling, auxiliary,
-    // selected server, protocol. We verify its shape before using the index.
+    // AmneziaVPN 5.1.1 home screen: status, split-tunneling, auxiliary,
+    // selected location, protocol. Verify its shape before using the index.
     guard buttons.count >= 5,
           ["Connected", "Disconnected", "Connecting", "Disconnecting", "Error"].contains(name(buttons[0])) else { return "" }
     return name(buttons[3])
@@ -59,14 +59,56 @@ func currentHome(_ win: AXUIElement) -> String {
 func rows(_ win: AXUIElement) -> [Row] {
     var found: [Row] = []
     walk(win) { element in
-        guard role(element) == "AXRadioButton",
-              name(element, "AXIdentifier" as CFString).contains("tabBarStackView"),
-              name(element, "AXIdentifier" as CFString).contains("VerticalRadioButton"),
-              !name(element).isEmpty else { return }
+        let elementRole = role(element)
+        let identifier = name(element, "AXIdentifier" as CFString)
+        let legacyRadio = elementRole == "AXRadioButton"
+            && identifier.contains("tabBarStackView")
+            && identifier.contains("VerticalRadioButton")
+        let countryListItem = elementRole == "AXStaticText"
+            && identifier.contains("CountryListItem")
+        guard (legacyRadio || countryListItem), !name(element).isEmpty else { return }
         let title = name(element)
         found.append(Row(id: profileId(found.count, title), label: title, element: element))
     }
     return found
+}
+
+func pressRow(_ row: Row, running: NSRunningApplication, error: String) {
+    var actions: CFArray?
+    guard AXUIElementCopyActionNames(row.element, &actions) == .success,
+          let available = actions as? [String] else { fail(error) }
+    if available.contains(kAXPressAction as String) {
+        press(row.element, error: error)
+        return
+    }
+
+    // AmneziaVPN 5.1.1 exposes CountryListItem as AXStaticText with AXRaise,
+    // not AXPress. Click its reported bounds so the visible row remains usable.
+    guard let positionValue = attr(row.element, kAXPositionAttribute as CFString),
+          let sizeValue = attr(row.element, kAXSizeAttribute as CFString) else { fail(error) }
+    let position = unsafeBitCast(positionValue, to: AXValue.self)
+    let size = unsafeBitCast(sizeValue, to: AXValue.self)
+    var origin = CGPoint.zero
+    var bounds = CGSize.zero
+    guard AXValueGetValue(position, .cgPoint, &origin),
+          AXValueGetValue(size, .cgSize, &bounds), bounds.width > 0, bounds.height > 0 else { fail(error) }
+
+    let point = CGPoint(x: origin.x + bounds.width / 2, y: origin.y + bounds.height / 2)
+    let previous = NSWorkspace.shared.frontmostApplication
+    if previous?.processIdentifier != running.processIdentifier {
+        _ = running.activate(options: [])
+        Thread.sleep(forTimeInterval: 0.2)
+    }
+    guard let down = CGEvent(mouseEventSource: nil, mouseType: .leftMouseDown,
+                             mouseCursorPosition: point, mouseButton: .left),
+          let up = CGEvent(mouseEventSource: nil, mouseType: .leftMouseUp,
+                           mouseCursorPosition: point, mouseButton: .left) else { fail(error) }
+    down.post(tap: .cghidEventTap)
+    up.post(tap: .cghidEventTap)
+    Thread.sleep(forTimeInterval: 0.15)
+    if let previous, previous.processIdentifier != running.processIdentifier {
+        _ = previous.activate(options: [])
+    }
 }
 func menuItem(_ app: AXUIElement, _ titles: Set<String>) -> AXUIElement? {
     var result: AXUIElement?
@@ -180,7 +222,7 @@ func select(_ app: AXUIElement, running: NSRunningApplication, id: String) -> Ca
         guard let freshTarget = refreshed.rows.first(where: { $0.id == id }) else {
             fail("amnezia_profile_not_found")
         }
-        press(freshTarget.element, error: "amnezia_select_failed")
+        pressRow(freshTarget, running: running, error: "amnezia_select_failed")
         let end = Date().addingTimeInterval(5)
         while currentHome(window(app)) != target.label && Date() < end {
             Thread.sleep(forTimeInterval: 0.2)
