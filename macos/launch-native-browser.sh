@@ -11,6 +11,16 @@ fi
 
 [ "${FLY_NATIVE_BROWSER_ENABLED:-1}" = "1" ] || exit 0
 
+# UI preferences are stored by session-control.py. Read the last saved browser
+# resolution at launch so the virtual display and Chrome window use the same size.
+preferences_file="${FLY_TERMINAL_UI_PREFERENCES_FILE:-${HOME}/.local/share/fly-terminal/ui-preferences.json}"
+if [ -r "${preferences_file}" ]; then
+  saved_resolution="$(/usr/bin/plutil -extract nativeBrowserResolution raw -o - "${preferences_file}" 2>/dev/null || true)"
+  if [[ "${saved_resolution}" =~ '^(1280x720|1600x900|1920x1080|2560x1440)$' ]]; then
+    export FLY_NATIVE_BROWSER_RESOLUTION="${saved_resolution}"
+  fi
+fi
+
 CHROME_BIN="${FLY_NATIVE_BROWSER_CHROME_BIN:-/Applications/Google Chrome.app/Contents/MacOS/Google Chrome}"
 if [ ! -x "${CHROME_BIN}" ]; then
   echo "Google Chrome is not installed at ${CHROME_BIN}" >&2

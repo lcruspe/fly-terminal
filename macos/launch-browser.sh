@@ -211,36 +211,79 @@ exec /usr/bin/google-chrome \
 '
 }
 
-start_linuxserver_chromium() {
-  docker exec "${FLY_BROWSER_CONTAINER_NAME}" test -x /usr/bin/chromium || return 0
-  docker exec -d -u abc "${FLY_BROWSER_CONTAINER_NAME}" sh -lc '
-export DISPLAY="${DISPLAY:-:1}"
+install_linuxserver_chromium_singleton() {
+  docker exec "${FLY_BROWSER_CONTAINER_NAME}" test -x /usr/bin/wrapped-chromium || return 0
+  docker exec -i -u root "${FLY_BROWSER_CONTAINER_NAME}" python3 - <<'PYINSTALL'
+from pathlib import Path
+import os
+import pwd
+import tempfile
+
+base = Path("/config/.config")
+owner = pwd.getpwnam("abc")
+launcher = base / "fly-terminal-chromium"
+script = r'''#!/bin/bash
+set -euo pipefail
 export HOME=/config
+export DISPLAY="${DISPLAY:-:1}"
 
-for _ in $(seq 1 30); do
-  xset q >/dev/null 2>&1 && break
-  sleep 1
-done
+if [[ "${1:-}" != --locked ]]; then
+  # Only the supervisor holds the lock; Chromium helpers cannot inherit it.
+  exec flock -n -E 0 --close "$HOME/.config/fly-terminal-chromium.lock" "$0" --locked
+fi
 
-if ps -eo args= |
-  awk "/\/usr\/lib\/chromium\/chromium / && !/--type=/ && !/awk/ { found = 1 } END { exit found ? 0 : 1 }"; then
+# Adopt a Chromium started before this launcher was installed.
+if ps -eo stat=,comm=,args= | awk '
+  $1 !~ /^Z/ && $2 == "chromium" && $3 == "/usr/lib/chromium/chromium" &&
+  $0 !~ /[[:space:]]--type=/ { found=1 }
+  END { exit !found }
+'; then
   exit 0
 fi
 
-exec /usr/bin/chromium \
-  --user-data-dir=/config/.config/chromium \
-  --no-sandbox \
-  --no-first-run \
-  --no-default-browser-check \
-  --disable-dev-shm-usage \
-  --disable-field-trial-config \
-  --password-store=basic \
-  --remote-debugging-address=127.0.0.1 \
-  --remote-debugging-port=9222 \
-  --disable-features=ParallelDownloading \
-  --start-maximized \
-  >/tmp/fly-terminal-chromium.log 2>&1
-'
+for _ in {1..30}; do
+  xset q >/dev/null 2>&1 && break
+  sleep 1
+done
+read -r -a chrome_args <<< "${CHROME_CLI:?Missing Chromium configuration}"
+exec /usr/bin/wrapped-chromium "${chrome_args[@]}"
+'''
+
+def write(path, content, mode):
+    if path.is_file() and path.read_text() == content:
+        return
+    fd, tmp = tempfile.mkstemp(prefix=f".{path.name}.", dir=path.parent)
+    try:
+        with os.fdopen(fd, "w") as f:
+            f.write(content)
+            os.fchmod(f.fileno(), mode)
+            os.fchown(f.fileno(), owner.pw_uid, owner.pw_gid)
+        os.replace(tmp, path)
+    finally:
+        if os.path.exists(tmp):
+            os.unlink(tmp)
+
+openbox = base / "openbox"
+openbox.mkdir(parents=True, exist_ok=True)
+os.chown(openbox, owner.pw_uid, owner.pw_gid)
+write(launcher, script, 0o755)
+autostart = openbox / "autostart"
+autostart_text = autostart.read_text() if autostart.exists() else Path("/defaults/autostart").read_text()
+autostart_new = autostart_text.replace("wrapped-chromium ${CHROME_CLI}", str(launcher))
+menu = openbox / "menu.xml"
+menu_text = menu.read_text() if menu.exists() else Path("/defaults/menu.xml").read_text()
+menu_new = menu_text.replace("<command>/usr/bin/wrapped-chromium</command>", f"<command>{launcher}</command>")
+if str(launcher) not in autostart_new or str(launcher) not in menu_new:
+    raise SystemExit("Openbox Chromium startup does not match expected configuration")
+write(autostart, autostart_new, 0o644)
+write(menu, menu_new, 0o644)
+PYINSTALL
+}
+
+start_linuxserver_chromium() {
+  docker exec "${FLY_BROWSER_CONTAINER_NAME}" test -x /usr/bin/wrapped-chromium || return 0
+  install_linuxserver_chromium_singleton
+  docker exec -d -u abc "${FLY_BROWSER_CONTAINER_NAME}" /config/.config/fly-terminal-chromium
 }
 
 ensure_linuxserver_download_directory() {
