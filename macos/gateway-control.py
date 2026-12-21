@@ -299,6 +299,9 @@ class Handler(BaseHTTPRequestHandler):
                 self.reply(400, {"ok": False, "error": str(error)})
             except (OSError, ProcessLookupError):
                 self.reply(409, {"ok": False, "error": "Процесс уже завершился."})
+            except subprocess.SubprocessError:
+                logging.exception("Could not stop selected process")
+                self.reply(502, {"ok": False, "error": "Команда завершения не выполнена."})
             return
         if self.path != "/gateway-control/action":
             self.reply(404, {"ok": False, "error": "Не найдено"})
