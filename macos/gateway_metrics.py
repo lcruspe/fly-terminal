@@ -28,7 +28,9 @@ def parse_top(output, logical_cpus, collector_pid):
         if not match:
             continue
         pid, name, cpu = int(match[1]), match[2], float(match[3])
-        if pid == collector_pid or not math.isfinite(cpu) or cpu < 0:
+        # macOS reports kernel_task with PID 0. It cannot be signalled and
+        # should not make the browser reject an otherwise valid snapshot.
+        if pid <= 1 or pid == collector_pid or not math.isfinite(cpu) or cpu < 0:
             continue
         rows.append({"pid": pid, "name": name, "cpu": min(100.0, cpu / logical_cpus)})
     if not rows:
