@@ -1254,7 +1254,9 @@ body.dashboard-page .cpu-total { display: flex; flex-direction: column; align-it
 body.dashboard-page .cpu-total-value { font-size: 21px; font-weight: 700; line-height: 1; font-variant-numeric: tabular-nums; white-space: nowrap; }
 body.dashboard-page .cpu-total-label { color: var(--muted); font-size: 11px; font-weight: 650; }
 body.dashboard-page .cpu-processes { display: grid; grid-template-rows: repeat(5,minmax(26px,1fr)); border: 1px solid var(--cpu-outline); border-radius: 8px; min-width: 0; overflow: hidden; }
-body.dashboard-page .cpu-process-row { display: grid; grid-template-columns: minmax(0,1fr) 52px minmax(70px,36%); align-items: center; gap: 8px; padding: 6px 9px; min-width: 0; font-size: 13px; }
+body.dashboard-page .cpu-process-row { display: grid; grid-template-columns: minmax(0,1fr) 52px minmax(45px,22%) 72px; align-items: center; gap: 8px; padding: 6px 9px; min-width: 0; font-size: 13px; }
+body.dashboard-page .cpu-process-terminate { min-height: 28px; padding: 3px 6px; border: 1px solid var(--border); border-radius: 6px; color: var(--accent); background: var(--surface-hover); font-size: 11px; white-space: nowrap; }
+body.dashboard-page .cpu-process-terminate:disabled { opacity: .45; cursor: not-allowed; }
 body.dashboard-page .cpu-process-row + .cpu-process-row { border-top: 1px solid var(--cpu-outline); }
 body.dashboard-page .cpu-process-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
 body.dashboard-page .cpu-process-percent { text-align: right; white-space: nowrap; font-weight: 650; font-variant-numeric: tabular-nums; }

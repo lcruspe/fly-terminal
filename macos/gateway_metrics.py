@@ -87,3 +87,22 @@ def cpu_snapshot():
         _cached = collect_cpu()
         _cached_at = time.monotonic()
         return _cached
+
+
+def terminate_sampled_process(pid):
+    """Send SIGTERM only to a process in the latest short-lived CPU sample."""
+    global _cached, _cached_at
+    if type(pid) is not int or pid <= 1 or pid == os.getpid():
+        raise ValueError("Недопустимый PID")
+    with _lock:
+        if _cached is None or time.monotonic() - _cached_at > 5:
+            raise ValueError("Замер устарел. Обновите список процессов.")
+        row = next((item for item in _cached["processes"] if item["pid"] == pid), None)
+        if row is None:
+            raise ValueError("Процесс отсутствует в текущем списке")
+        names = process_names([pid])
+        if not names.get(pid) or names[pid] != row["name"]:
+            raise ValueError("Процесс уже завершился или его PID изменился")
+        os.kill(pid, 15)
+        _cached = None
+        _cached_at = 0.0

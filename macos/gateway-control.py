@@ -10,7 +10,7 @@ import os
 from pathlib import Path
 import secrets
 from session_auth import default_store, session_for_request, GATEWAY_CPU_INTERVALS
-from gateway_metrics import cpu_snapshot
+from gateway_metrics import cpu_snapshot, terminate_sampled_process
 import sqlite3
 import subprocess
 import threading
@@ -284,6 +284,21 @@ class Handler(BaseHTTPRequestHandler):
             return
         if self.path == "/gateway-control/preferences":
             self.save_preferences()
+            return
+        if self.path == "/gateway-control/process/terminate":
+            try:
+                size = int(self.headers.get("Content-Length", "0"))
+                if not 0 < size <= 256:
+                    raise ValueError("Invalid size")
+                data = json.loads(self.rfile.read(size))
+                if not isinstance(data, dict) or set(data) != {"pid", "confirmed"} or data["confirmed"] is not True or type(data["pid"]) is not int:
+                    raise ValueError("Invalid request")
+                terminate_sampled_process(data["pid"])
+                self.reply(200, {"ok": True, "message": "Сигнал завершения отправлен."})
+            except ValueError as error:
+                self.reply(400, {"ok": False, "error": str(error)})
+            except (OSError, ProcessLookupError):
+                self.reply(409, {"ok": False, "error": "Процесс уже завершился."})
             return
         if self.path != "/gateway-control/action":
             self.reply(404, {"ok": False, "error": "Не найдено"})

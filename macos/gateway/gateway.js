@@ -415,7 +415,7 @@
   function renderCpu(data) {
     const validPercent = x => typeof x === "number" && Number.isFinite(x) && x >= 0 && x <= 100;
     if (!validPercent(data.cpu) || !Number.isFinite(data.sampled_at) || data.sampled_at <= 0 || !Array.isArray(data.processes) ||
-        !data.processes.every(p => typeof p.name === "string" && validPercent(p.cpu))) throw new Error("Некорректный замер CPU");
+        !data.processes.every(p => Number.isInteger(p.pid) && p.pid > 1 && typeof p.name === "string" && validPercent(p.cpu))) throw new Error("Некорректный замер CPU");
     cpuLastSample = data.sampled_at;
     dashboard.querySelector("#gatewayCpuTotal").textContent = cpuFormat.format(data.cpu) + "%";
     drawMeter(dashboard.querySelector("#gatewayCpuMeter"), cpuTotalSegments, data.cpu);
@@ -423,6 +423,8 @@
       const process = data.processes[i];
       row.name.textContent = process?.name || "—";
       row.name.title = process?.name || "";
+      row.terminate.disabled = !process || !preferencesCsrf;
+      row.terminate.dataset.pid = process ? String(process.pid) : "";
       row.percent.textContent = process ? cpuFormat.format(process.cpu) + "%" : "—";
       row.meter.setAttribute("aria-label", process ? "CPU: " + process.name : "Нет процесса");
       drawMeter(row.meter, row.segments, process?.cpu);
@@ -494,9 +496,32 @@
       meter.setAttribute("aria-valuemax", "100");
       const segments = buildMeter(meter);
       drawMeter(meter, segments);
-      row.append(name, percent, meter);
+      const terminate = document.createElement("button");
+      terminate.type = "button";
+      terminate.className = "cpu-process-terminate";
+      terminate.textContent = "Завершить";
+      terminate.setAttribute("aria-label", "Завершить процесс");
+      terminate.disabled = true;
+      terminate.addEventListener("click", async () => {
+        const process = {pid: Number(terminate.dataset.pid), name: name.textContent};
+        if (!Number.isInteger(process.pid) || !preferencesCsrf || !window.confirm(`Отправить SIGTERM процессу «${process.name}» (PID ${process.pid})?`)) return;
+        terminate.disabled = true;
+        try {
+          await request("/gateway-control/process/terminate", {
+            method: "POST", signal: AbortSignal.timeout(10000),
+            headers: {"Content-Type": "application/json", "X-Gateway-CSRF": preferencesCsrf},
+            body: JSON.stringify({pid: process.pid, confirmed: true})
+          });
+          cpuState("live", `Сигнал завершения отправлен: ${process.name} (PID ${process.pid}).`);
+          scheduleCpu(true);
+        } catch (error) {
+          cpuState("live", error?.message || "Не удалось завершить процесс. Обновите список.");
+          terminate.disabled = false;
+        }
+      });
+      row.append(name, percent, meter, terminate);
       list.append(row);
-      cpuRows.push({name, percent, meter, segments});
+      cpuRows.push({name, percent, meter, segments, terminate});
     }
     const dialog = dashboard.querySelector("#gatewayCpuDialog");
     dashboard.querySelector("#gatewayCpuSettings").addEventListener("click", () => {
